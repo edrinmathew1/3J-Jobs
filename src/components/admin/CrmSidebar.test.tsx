@@ -28,11 +28,20 @@ describe("CrmSidebar", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows Staff and Audit Log links for admin role", () => {
-    render(<CrmSidebar staffEmail="admin@3j.com" role="admin" />);
+  it("shows Staff and Audit Log links for admin role and displays live counters", () => {
+    render(
+      <CrmSidebar
+        staffEmail="admin@3j.com"
+        role="admin"
+        newApplicantsCount={5}
+        openJobsCount={3}
+      />
+    );
     expect(
       screen.getByRole("link", { name: "Staff & Roles" })
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Audit Log" })).toBeInTheDocument();
+    expect(screen.getByText("5")).toBeInTheDocument();
+    expect(screen.getByText("3")).toBeInTheDocument();
   });
 });
