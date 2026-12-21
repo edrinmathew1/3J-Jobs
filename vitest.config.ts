@@ -12,7 +12,7 @@ export default defineConfig({
       "src/**/*.{test,spec}.{ts,tsx}",
       "tests/**/*.{test,spec}.{ts,tsx}",
     ],
-    exclude: ["tests/e2e/**"],
+    exclude: ["tests/e2e/**", "tests/rls/rls.integration.test.ts"],
   },
   resolve: {
     alias: {

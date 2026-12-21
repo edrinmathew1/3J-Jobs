@@ -3,6 +3,14 @@ import { z } from "zod";
 const publicEnvSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
   NEXT_PUBLIC_APP_NAME: z.string().min(1).default("3J Infotech Careers"),
+  NEXT_PUBLIC_SITE_HOST: z
+    .string()
+    .min(1)
+    .default("jobs.3jinfotechsolutions.com"),
+  NEXT_PUBLIC_CRM_HOST: z
+    .string()
+    .min(1)
+    .default("crm.3jinfotechsolutions.com"),
   NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1).optional(),
@@ -11,6 +19,7 @@ const publicEnvSchema = z.object({
 
 const serverEnvSchema = publicEnvSchema.extend({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+  SUPABASE_DB_URL: z.string().min(1).optional(),
   SMTP_HOST: z.string().min(1).optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
   SMTP_SECURE: z.enum(["true", "false"]).default("false"),
@@ -36,6 +45,8 @@ export function getPublicEnv(
   source: Record<string, string | undefined> = {
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     NEXT_PUBLIC_APP_NAME: process.env.NEXT_PUBLIC_APP_NAME,
+    NEXT_PUBLIC_SITE_HOST: process.env.NEXT_PUBLIC_SITE_HOST,
+    NEXT_PUBLIC_CRM_HOST: process.env.NEXT_PUBLIC_CRM_HOST,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
@@ -45,6 +56,8 @@ export function getPublicEnv(
   return publicEnvSchema.parse({
     NEXT_PUBLIC_APP_URL: source.NEXT_PUBLIC_APP_URL || undefined,
     NEXT_PUBLIC_APP_NAME: source.NEXT_PUBLIC_APP_NAME || undefined,
+    NEXT_PUBLIC_SITE_HOST: source.NEXT_PUBLIC_SITE_HOST || undefined,
+    NEXT_PUBLIC_CRM_HOST: source.NEXT_PUBLIC_CRM_HOST || undefined,
     NEXT_PUBLIC_SUPABASE_URL: source.NEXT_PUBLIC_SUPABASE_URL || undefined,
     NEXT_PUBLIC_SUPABASE_ANON_KEY:
       source.NEXT_PUBLIC_SUPABASE_ANON_KEY || undefined,
@@ -65,6 +78,8 @@ export function getServerEnv(
   return serverEnvSchema.parse({
     NEXT_PUBLIC_APP_URL: source.NEXT_PUBLIC_APP_URL || undefined,
     NEXT_PUBLIC_APP_NAME: source.NEXT_PUBLIC_APP_NAME || undefined,
+    NEXT_PUBLIC_SITE_HOST: source.NEXT_PUBLIC_SITE_HOST || undefined,
+    NEXT_PUBLIC_CRM_HOST: source.NEXT_PUBLIC_CRM_HOST || undefined,
     NEXT_PUBLIC_SUPABASE_URL: source.NEXT_PUBLIC_SUPABASE_URL || undefined,
     NEXT_PUBLIC_SUPABASE_ANON_KEY:
       source.NEXT_PUBLIC_SUPABASE_ANON_KEY || undefined,
@@ -72,6 +87,7 @@ export function getServerEnv(
       source.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined,
     NEXT_PUBLIC_SENTRY_DSN: source.NEXT_PUBLIC_SENTRY_DSN || undefined,
     SUPABASE_SERVICE_ROLE_KEY: source.SUPABASE_SERVICE_ROLE_KEY || undefined,
+    SUPABASE_DB_URL: source.SUPABASE_DB_URL || undefined,
     SMTP_HOST: source.SMTP_HOST || undefined,
     SMTP_PORT: source.SMTP_PORT || undefined,
     SMTP_SECURE: source.SMTP_SECURE || undefined,
