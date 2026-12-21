@@ -1,0 +1,81 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import {
+  ApplicantsWorkspace,
+  type ApplicantListRow,
+} from "./ApplicantsWorkspace";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
+const updateStatusMock = vi.fn(async () => ({ ok: true }));
+const getDetailMock = vi.fn(async () => ({
+  ok: true,
+  data: {
+    id: "app-1",
+    full_name: "Ananya Krishnan",
+    phone: "+919876543210",
+    email: "ananya@example.com",
+    expected_salary: 1400000,
+    salary_currency: "INR",
+    salary_period: "year",
+    experience_years: 4,
+    qualification: "B.Tech",
+    resume_path: "guest-1/uuid.pdf",
+    status: "new" as const,
+    consent_at: "2026-12-20T10:00:00Z",
+    created_at: "2026-12-20T10:00:00Z",
+    job: { id: "j1", title: "Next.js Engineer", slug: "nextjs-engineer" },
+    domain: { id: "d1", name: "Software Engineering" },
+    notes: [],
+  },
+}));
+
+vi.mock("@/actions/crm-applicants", () => ({
+  updateApplicantsStatusAction: (...args: unknown[]) =>
+    updateStatusMock(...(args as [])),
+  getApplicantDetailAction: (...args: unknown[]) =>
+    getDetailMock(...(args as [])),
+  addApplicantNoteAction: vi.fn(async () => ({ ok: true })),
+  deleteApplicantNoteAction: vi.fn(async () => ({ ok: true })),
+  getApplicantResumeUrlAction: vi.fn(async () => ({
+    ok: true,
+    signedUrl: "https://example.supabase.co/signed",
+  })),
+}));
+
+const rows: ApplicantListRow[] = [
+  {
+    id: "app-1",
+    full_name: "Ananya Krishnan",
+    email: "ananya@example.com",
+    phone: "+919876543210",
+    experience_years: 4,
+    qualification: "B.Tech",
+    status: "new",
+    created_at: "2026-12-20T10:00:00Z",
+    job: { id: "j1", title: "Next.js Engineer" },
+    domain: { id: "d1", name: "Software Engineering" },
+  },
+];
+
+describe("ApplicantsWorkspace", () => {
+  it("supports bulk status selection and opens the detail drawer", async () => {
+    render(<ApplicantsWorkspace initialRows={rows} />);
+
+    fireEvent.click(screen.getByLabelText("Select Ananya Krishnan"));
+    expect(screen.getByText(/1 applicant\(s\) selected/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply Bulk Status" }));
+    await waitFor(() => expect(updateStatusMock).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("dialog", { name: "Applicant details" })
+      ).toBeInTheDocument()
+    );
+    expect(screen.getByText("B.Tech")).toBeInTheDocument();
+  });
+});

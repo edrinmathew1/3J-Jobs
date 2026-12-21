@@ -49,6 +49,7 @@ You do **not** need to rebuild these; reuse them directly:
 ## 3. Remaining Website Phases for You to Build (on `website` Branch)
 
 ### Website Phase 1 (PRD Phase 4) — Job Application Flow (`/jobs/[slug]/apply`)
+
 Replace the placeholder in `src/app/(public)/jobs/[slug]/apply/page.tsx` with the full production flow:
 
 1. **Form & Autofill (`src/components/forms/JobApplicationForm.tsx`):**
@@ -89,6 +90,7 @@ Replace the placeholder in `src/app/(public)/jobs/[slug]/apply/page.tsx` with th
 ---
 
 ### Website Phase 2 (PRD Phase 6) — Installable PWA & Offline Support
+
 1. **Manifest & Icons:**
    - Create `src/app/manifest.ts` (`name`, `short_name`, `theme_color: "#1d4ed8"`, `background_color: "#ffffff"`, `display: "standalone"`, `start_url: "/"`).
    - Add 3J Infotech icons in `public/icons/` (`icon-192.png`, `icon-512.png`, `icon-512-maskable.png`) and mobile/desktop screenshots in `public/screenshots/`.
@@ -109,6 +111,7 @@ Replace the placeholder in `src/app/(public)/jobs/[slug]/apply/page.tsx` with th
 ---
 
 ### Website Phase 3 (PRD Phase 7 Scope for Website) — Security Headers, E2E & Lighthouse QA
+
 1. **Security Headers & Nonce CSP (`src/middleware.ts` & `next.config.ts`):**
    - Nonce-based `Content-Security-Policy` (`default-src 'self'`, script nonce, no `unsafe-inline` scripts, allow-list only `NEXT_PUBLIC_SUPABASE_URL`, `challenges.cloudflare.com`, and Sentry if enabled).
    - Add `Strict-Transport-Security` (HSTS), `X-Frame-Options: DENY` + `frame-ancestors 'none'`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `X-Content-Type-Options: nosniff`. No wildcard CORS.

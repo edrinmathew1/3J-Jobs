@@ -1,0 +1,38 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { CrmSidebar } from "./CrmSidebar";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/admin/jobs",
+}));
+
+vi.mock("next-themes", () => ({
+  useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }),
+}));
+
+vi.mock("@/actions/admin-auth", () => ({
+  staffSignOutAction: vi.fn(),
+}));
+
+describe("CrmSidebar", () => {
+  it("hides Staff and Audit Log links for recruiter role", () => {
+    render(<CrmSidebar staffEmail="recruiter@3j.com" role="recruiter" />);
+    expect(
+      screen.getAllByRole("link", { name: "Jobs" }).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("link", { name: "Staff & Roles" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Audit Log" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows Staff and Audit Log links for admin role", () => {
+    render(<CrmSidebar staffEmail="admin@3j.com" role="admin" />);
+    expect(
+      screen.getByRole("link", { name: "Staff & Roles" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Audit Log" })).toBeInTheDocument();
+  });
+});
