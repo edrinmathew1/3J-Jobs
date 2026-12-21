@@ -5,10 +5,14 @@ import {
   ApplicantsWorkspace,
   type ApplicantListRow,
 } from "@/components/admin/ApplicantsWorkspace";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { requireActiveStaff } from "@/lib/auth/staff";
+import { sanitizeFilterSearch } from "@/lib/security/redact";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { APPLICATION_STATUSES } from "@/lib/validation/crm";
+
+const uuidSchema = z.string().uuid();
 
 export const metadata: Metadata = {
   title: "Applicants",
@@ -42,8 +46,12 @@ export default async function AdminApplicantsPage({
     .order("created_at", { ascending: false })
     .limit(200);
 
-  if (jobId) query = query.eq("job_id", jobId);
-  if (domainId) query = query.eq("domain_id", domainId);
+  if (jobId && uuidSchema.safeParse(jobId).success) {
+    query = query.eq("job_id", jobId);
+  }
+  if (domainId && uuidSchema.safeParse(domainId).success) {
+    query = query.eq("domain_id", domainId);
+  }
   if ((APPLICATION_STATUSES as readonly string[]).includes(status)) {
     query = query.eq("status", status as ApplicantListRow["status"]);
   }
@@ -53,10 +61,12 @@ export default async function AdminApplicantsPage({
   if (from) query = query.gte("created_at", `${from}T00:00:00Z`);
   if (to) query = query.lte("created_at", `${to}T23:59:59Z`);
   if (q) {
-    const safeQ = q.replace(/[,()]/g, " ");
-    query = query.or(
-      `full_name.ilike.%${safeQ}%,email.ilike.%${safeQ}%,phone.ilike.%${safeQ}%`
-    );
+    const safeQ = sanitizeFilterSearch(q);
+    if (safeQ) {
+      query = query.or(
+        `full_name.ilike.%${safeQ}%,email.ilike.%${safeQ}%,phone.ilike.%${safeQ}%`
+      );
+    }
   }
 
   const [{ data: apps }, { data: jobs }, { data: domains }] = await Promise.all(

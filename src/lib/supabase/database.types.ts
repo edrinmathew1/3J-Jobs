@@ -384,6 +384,10 @@ export interface Database {
         Args: Record<PropertyKey, never>;
         Returns: string | null;
       };
+      get_application_counts_by_job: {
+        Args: Record<PropertyKey, never>;
+        Returns: Array<{ job_id: string; total_count: number }>;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

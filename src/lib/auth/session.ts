@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
+import { escapeIlikePattern } from "@/lib/security/redact";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -20,7 +21,7 @@ export async function linkGuestApplicationsForVerifiedUser(
     .from("applications")
     .select("id")
     .is("user_id", null)
-    .ilike("email", normalizedEmail);
+    .ilike("email", escapeIlikePattern(normalizedEmail));
 
   if (findErr || !unlinked || unlinked.length === 0) {
     return 0;

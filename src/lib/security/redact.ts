@@ -14,3 +14,15 @@ export function redactPhone(phone: string): string {
   if (digits.length <= 2) return "***";
   return `***${digits.slice(-2)}`;
 }
+
+/** Escape SQL LIKE/ILIKE metacharacters so literal strings cannot act as wildcards. */
+export function escapeIlikePattern(value: string): string {
+  return value.replace(/([%_\\])/g, "\\$1");
+}
+
+/** Sanitize user search input before interpolating into PostgREST filter strings. */
+export function sanitizeFilterSearch(raw: string, maxLength = 100): string {
+  return escapeIlikePattern(
+    raw.trim().slice(0, maxLength).replace(/[,()]/g, " ").replace(/\s+/g, " ")
+  );
+}

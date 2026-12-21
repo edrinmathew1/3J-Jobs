@@ -5,7 +5,10 @@ import { requireActiveStaff } from "@/lib/auth/staff";
 import { recordAuditLog } from "@/lib/security/audit";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { z } from "zod";
 import { domainSchema } from "@/lib/validation/crm";
+
+const uuidSchema = z.string().uuid();
 
 export async function createDomainAction(input: unknown): Promise<{
   ok: boolean;
@@ -73,6 +76,9 @@ export async function toggleDomainActiveAction(
   }
 
   const staff = await requireActiveStaff();
+  if (!uuidSchema.safeParse(domainId).success) {
+    return { ok: false, message: "Invalid domain identifier." };
+  }
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase
     .from("domains")
@@ -108,6 +114,9 @@ export async function deleteDomainAction(
   }
 
   const staff = await requireActiveStaff({ minRole: "admin" });
+  if (!uuidSchema.safeParse(domainId).success) {
+    return { ok: false, message: "Invalid domain identifier." };
+  }
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.from("domains").delete().eq("id", domainId);
 

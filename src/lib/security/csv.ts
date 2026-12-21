@@ -8,7 +8,7 @@ export function sanitizeCsvCell(value: unknown): string {
   }
 
   let str = String(value);
-  if (/^[=+\-@\t\r]/.test(str)) {
+  if (/^\s*[=+\-@\t\r]/.test(str)) {
     str = `'${str}`;
   }
 

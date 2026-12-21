@@ -7,10 +7,13 @@ import { assertSameOrigin } from "@/lib/security/origin";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { ApplicationStatus } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { z } from "zod";
 import {
   applicationNoteSchema,
   applicationStatusUpdateSchema,
 } from "@/lib/validation/crm";
+
+const uuidSchema = z.string().uuid();
 
 export interface ApplicantNoteItem {
   id: string;
@@ -90,6 +93,9 @@ export async function getApplicantDetailAction(applicationId: string): Promise<{
   message?: string;
 }> {
   await requireActiveStaff();
+  if (!uuidSchema.safeParse(applicationId).success) {
+    return { ok: false, message: "Invalid applicant identifier." };
+  }
   const supabase = await createSupabaseServerClient();
 
   const [{ data: appRow, error: appErr }, { data: notesRows }] =
@@ -189,6 +195,9 @@ export async function deleteApplicantNoteAction(noteId: string): Promise<{
   }
 
   const staff = await requireActiveStaff();
+  if (!uuidSchema.safeParse(noteId).success) {
+    return { ok: false, message: "Invalid note identifier." };
+  }
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase
     .from("application_notes")
@@ -224,6 +233,9 @@ export async function getApplicantResumeUrlAction(
   }
 
   const staff = await requireActiveStaff();
+  if (!uuidSchema.safeParse(applicationId).success) {
+    return { ok: false, message: "Invalid applicant identifier." };
+  }
   const supabase = await createSupabaseServerClient();
 
   const { data: appRow } = await supabase

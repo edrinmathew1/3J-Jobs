@@ -6,11 +6,30 @@ import {
   isCandidateProtectedPath,
   resolveHostRouting,
 } from "@/lib/auth/middleware-logic";
+import {
+  applySecurityHeaders,
+  buildContentSecurityPolicy,
+  generateCspNonce,
+} from "@/lib/security/headers";
 import type { Database } from "@/lib/supabase/database.types";
 
 export async function middleware(request: NextRequest) {
   const env = getPublicEnv();
   const pathname = request.nextUrl.pathname;
+  const isProd = process.env.NODE_ENV === "production";
+  const forwardedProto = request.headers.get("x-forwarded-proto");
+  const isHttps =
+    request.nextUrl.protocol === "https:" || forwardedProto === "https";
+  const nonce = generateCspNonce();
+  const headerOpts = { nonce, isProd, isHttps };
+  const finish = (res: NextResponse) => applySecurityHeaders(res, headerOpts);
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set(
+    "Content-Security-Policy",
+    buildContentSecurityPolicy(headerOpts)
+  );
 
   const hostDecision = resolveHostRouting({
     host: request.headers.get("host"),
@@ -20,29 +39,27 @@ export async function middleware(request: NextRequest) {
   });
 
   if (hostDecision.kind === "not_found") {
-    return new NextResponse("Not Found", { status: 404 });
+    return finish(new NextResponse("Not Found", { status: 404 }));
   }
 
   const effectivePathname = hostDecision.pathname ?? pathname;
 
-  let response = NextResponse.next({
-    request: {
-      headers: request.headers,
-    },
-  });
+  const createResponseWithHeaders = () =>
+    hostDecision.kind === "rewrite" && hostDecision.pathname
+      ? NextResponse.rewrite(
+          (() => {
+            const u = request.nextUrl.clone();
+            u.pathname = hostDecision.pathname!;
+            return u;
+          })(),
+          { request: { headers: requestHeaders } }
+        )
+      : NextResponse.next({ request: { headers: requestHeaders } });
 
-  if (hostDecision.kind === "rewrite" && hostDecision.pathname) {
-    const rewriteUrl = request.nextUrl.clone();
-    rewriteUrl.pathname = hostDecision.pathname;
-    response = NextResponse.rewrite(rewriteUrl, {
-      request: {
-        headers: request.headers,
-      },
-    });
-  }
+  let response = createResponseWithHeaders();
 
   if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    return response;
+    return finish(response);
   }
 
   const supabase = createServerClient<Database>(
@@ -57,19 +74,7 @@ export async function middleware(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           );
-          response =
-            hostDecision.kind === "rewrite" && hostDecision.pathname
-              ? NextResponse.rewrite(
-                  (() => {
-                    const u = request.nextUrl.clone();
-                    u.pathname = hostDecision.pathname!;
-                    return u;
-                  })(),
-                  { request: { headers: request.headers } }
-                )
-              : NextResponse.next({
-                  request: { headers: request.headers },
-                });
+          response = createResponseWithHeaders();
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options)
           );
@@ -86,7 +91,7 @@ export async function middleware(request: NextRequest) {
 
   // Skip remote auth round-trip on public routes with no Supabase session cookie
   if (!needsCandidateAuth && !needsAdminAuth && !hasSupabaseCookies) {
-    return response;
+    return finish(response);
   }
 
   const {
@@ -98,12 +103,12 @@ export async function middleware(request: NextRequest) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/login";
       loginUrl.searchParams.set("next", effectivePathname);
-      return NextResponse.redirect(loginUrl);
+      return finish(NextResponse.redirect(loginUrl));
     }
     if (!user.email_confirmed_at) {
       const verifyUrl = request.nextUrl.clone();
       verifyUrl.pathname = "/verify";
-      return NextResponse.redirect(verifyUrl);
+      return finish(NextResponse.redirect(verifyUrl));
     }
   }
 
@@ -111,7 +116,7 @@ export async function middleware(request: NextRequest) {
     if (!user) {
       const adminLoginUrl = request.nextUrl.clone();
       adminLoginUrl.pathname = "/admin/login";
-      return NextResponse.redirect(adminLoginUrl);
+      return finish(NextResponse.redirect(adminLoginUrl));
     }
 
     const [{ data: staffRow }, { data: aal }] = await Promise.all([
@@ -127,7 +132,7 @@ export async function middleware(request: NextRequest) {
       const adminLoginUrl = request.nextUrl.clone();
       adminLoginUrl.pathname = "/admin/login";
       adminLoginUrl.searchParams.set("error", "unauthorized");
-      return NextResponse.redirect(adminLoginUrl);
+      return finish(NextResponse.redirect(adminLoginUrl));
     }
 
     if (
@@ -136,11 +141,11 @@ export async function middleware(request: NextRequest) {
     ) {
       const mfaUrl = request.nextUrl.clone();
       mfaUrl.pathname = "/admin/2fa";
-      return NextResponse.redirect(mfaUrl);
+      return finish(NextResponse.redirect(mfaUrl));
     }
   }
 
-  return response;
+  return finish(response);
 }
 
 export const config = {

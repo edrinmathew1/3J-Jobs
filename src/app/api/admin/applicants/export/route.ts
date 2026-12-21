@@ -1,38 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { verifyActiveStaffApiRequest } from "@/lib/auth/staff";
 import { recordAuditLog } from "@/lib/security/audit";
 import { buildCsvDocument } from "@/lib/security/csv";
+import { sanitizeFilterSearch } from "@/lib/security/redact";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
+const uuidSchema = z.string().uuid();
+
 export async function GET(request: NextRequest) {
+  const auth = await verifyActiveStaffApiRequest();
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
   const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { data: staffRow } = await supabase
-    .from("staff")
-    .select("id, role, is_active")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (!staffRow || !staffRow.is_active) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  if (staffRow.role === "admin" || staffRow.role === "super_admin") {
-    const { data: aal } =
-      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal?.currentLevel !== "aal2") {
-      return NextResponse.json({ error: "2FA required" }, { status: 403 });
-    }
-  }
-
   const sp = request.nextUrl.searchParams;
   const q = sp.get("q")?.trim() ?? "";
   const jobId = sp.get("jobId")?.trim() ?? "";
@@ -47,8 +31,12 @@ export async function GET(request: NextRequest) {
     .order("created_at", { ascending: false })
     .limit(5000);
 
-  if (jobId) query = query.eq("job_id", jobId);
-  if (domainId) query = query.eq("domain_id", domainId);
+  if (jobId && uuidSchema.safeParse(jobId).success) {
+    query = query.eq("job_id", jobId);
+  }
+  if (domainId && uuidSchema.safeParse(domainId).success) {
+    query = query.eq("domain_id", domainId);
+  }
   if (
     status === "new" ||
     status === "reviewed" ||
@@ -61,10 +49,12 @@ export async function GET(request: NextRequest) {
     query = query.eq("status", status);
   }
   if (q) {
-    const safeQ = q.replace(/[,()]/g, " ");
-    query = query.or(
-      `full_name.ilike.%${safeQ}%,email.ilike.%${safeQ}%,phone.ilike.%${safeQ}%`
-    );
+    const safeQ = sanitizeFilterSearch(q);
+    if (safeQ) {
+      query = query.or(
+        `full_name.ilike.%${safeQ}%,email.ilike.%${safeQ}%,phone.ilike.%${safeQ}%`
+      );
+    }
   }
 
   const { data: rows, error } = await query;
@@ -125,7 +115,7 @@ export async function GET(request: NextRequest) {
   );
 
   await recordAuditLog({
-    actorId: user.id,
+    actorId: auth.staff.userId,
     action: "applicants_exported_csv",
     entity: "applications",
     metadata: { row_count: typed.length },
@@ -137,7 +127,7 @@ export async function GET(request: NextRequest) {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": 'attachment; filename="3j-applicants.csv"',
       "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "no-store",
+      "Cache-Control": "private, no-store",
     },
   });
 }

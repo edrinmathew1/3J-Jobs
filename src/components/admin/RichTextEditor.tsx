@@ -13,6 +13,7 @@ import {
   ListOrdered,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { sanitizeJobHtml } from "@/lib/security/sanitize-html";
 
 interface RichTextEditorProps {
   id: string;
@@ -165,7 +166,7 @@ export function RichTextEditor({ id, value, onChange }: RichTextEditorProps) {
           onInput={(e) =>
             onChange((e.currentTarget as HTMLDivElement).innerHTML)
           }
-          dangerouslySetInnerHTML={{ __html: value }}
+          dangerouslySetInnerHTML={{ __html: sanitizeJobHtml(value) }}
           className="min-h-[220px] space-y-2 p-3 text-sm leading-relaxed focus:outline-none [&_h2]:text-lg [&_h2]:font-bold [&_h3]:text-base [&_h3]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_ol]:ml-5 [&_ol]:list-decimal"
         />
       )}

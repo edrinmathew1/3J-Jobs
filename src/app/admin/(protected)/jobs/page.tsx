@@ -5,6 +5,7 @@ import { JobsTableActions } from "@/components/admin/JobsTableActions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { isAdminRole, requireActiveStaff } from "@/lib/auth/staff";
+import { escapeIlikePattern } from "@/lib/security/redact";
 import type { JobStatus } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -42,17 +43,25 @@ export default async function AdminJobsPage({
     query = query.eq("status", statusFilter);
   }
   if (q) {
-    query = query.ilike("title", `%${q}%`);
+    query = query.ilike("title", `%${escapeIlikePattern(q)}%`);
   }
 
-  const [{ data: jobs }, { data: appCounts }] = await Promise.all([
-    query,
-    supabase.from("applications").select("job_id"),
-  ]);
+  const [{ data: jobs }, { data: rpcCounts, error: rpcErr }] =
+    await Promise.all([query, supabase.rpc("get_application_counts_by_job")]);
 
   const countByJob = new Map<string, number>();
-  for (const row of appCounts ?? []) {
-    countByJob.set(row.job_id, (countByJob.get(row.job_id) ?? 0) + 1);
+  if (!rpcErr && Array.isArray(rpcCounts)) {
+    for (const row of rpcCounts) {
+      countByJob.set(row.job_id, Number(row.total_count ?? 0));
+    }
+  } else {
+    const { data: fallbackRows } = await supabase
+      .from("applications")
+      .select("job_id")
+      .limit(2000);
+    for (const row of fallbackRows ?? []) {
+      countByJob.set(row.job_id, (countByJob.get(row.job_id) ?? 0) + 1);
+    }
   }
 
   const rows = (jobs ?? []) as unknown as Array<{

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { CrmThemeProvider } from "@/components/admin/CrmThemeProvider";
 
 export const metadata: Metadata = {
@@ -12,10 +13,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function AdminRootLayout({
+export default async function AdminRootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return <CrmThemeProvider>{children}</CrmThemeProvider>;
+  const hdrs = await headers();
+  const nonce = hdrs.get("x-nonce") ?? undefined;
+  return <CrmThemeProvider nonce={nonce}>{children}</CrmThemeProvider>;
 }

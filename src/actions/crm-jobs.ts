@@ -7,7 +7,10 @@ import { assertSameOrigin } from "@/lib/security/origin";
 import { sanitizeJobHtml } from "@/lib/security/sanitize-html";
 import type { JobStatus } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { z } from "zod";
 import { jobFormSchema } from "@/lib/validation/crm";
+
+const uuidSchema = z.string().uuid();
 
 export interface CrmActionResult {
   ok: boolean;
@@ -113,6 +116,9 @@ export async function updateJobAction(
   }
 
   const staff = await requireActiveStaff();
+  if (!uuidSchema.safeParse(jobId).success) {
+    return { ok: false, message: "Invalid job identifier." };
+  }
   const parsed = jobFormSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -204,6 +210,9 @@ export async function setJobStatusAction(
   }
 
   const staff = await requireActiveStaff();
+  if (!uuidSchema.safeParse(jobId).success) {
+    return { ok: false, message: "Invalid job identifier." };
+  }
   const supabase = await createSupabaseServerClient();
 
   const { data: existing } = await supabase
@@ -253,6 +262,9 @@ export async function duplicateJobAction(
   }
 
   const staff = await requireActiveStaff();
+  if (!uuidSchema.safeParse(jobId).success) {
+    return { ok: false, message: "Invalid job identifier." };
+  }
   const supabase = await createSupabaseServerClient();
 
   const { data: source } = await supabase
@@ -319,6 +331,9 @@ export async function deleteJobAction(jobId: string): Promise<CrmActionResult> {
   }
 
   const staff = await requireActiveStaff({ minRole: "admin" });
+  if (!uuidSchema.safeParse(jobId).success) {
+    return { ok: false, message: "Invalid job identifier." };
+  }
   const supabase = await createSupabaseServerClient();
 
   const { data: existing } = await supabase

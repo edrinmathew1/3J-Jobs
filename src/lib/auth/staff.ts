@@ -109,3 +109,29 @@ export async function requireActiveStaff(options?: {
 export function isAdminRole(role: StaffRole): boolean {
   return role === "admin" || role === "super_admin";
 }
+
+export type ApiStaffAuthResult =
+  | { ok: true; staff: StaffContext }
+  | { ok: false; status: 401 | 403; error: string };
+
+/** Verify staff session, active status, and admin MFA for Route Handlers (returns JSON errors, no redirect). */
+export async function verifyActiveStaffApiRequest(): Promise<ApiStaffAuthResult> {
+  const outcome = await resolveBaseStaffContext();
+
+  if (outcome.status === "unauthenticated") {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
+  if (outcome.status === "unauthorized") {
+    return { ok: false, status: 403, error: "Forbidden" };
+  }
+
+  const staff = outcome.context;
+  if (
+    (staff.role === "admin" || staff.role === "super_admin") &&
+    staff.aal !== "aal2"
+  ) {
+    return { ok: false, status: 403, error: "2FA required" };
+  }
+
+  return { ok: true, staff };
+}

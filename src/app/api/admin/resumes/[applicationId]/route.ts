@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { verifyActiveStaffApiRequest } from "@/lib/auth/staff";
 import { recordAuditLog } from "@/lib/security/audit";
 import { getResumeExtension } from "@/lib/security/resume";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -6,38 +8,26 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
+const uuidSchema = z.string().uuid();
+
 export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ applicationId: string }> }
 ) {
   const { applicationId } = await context.params;
+  if (!uuidSchema.safeParse(applicationId).success) {
+    return NextResponse.json(
+      { error: "Invalid application identifier" },
+      { status: 400 }
+    );
+  }
+
+  const auth = await verifyActiveStaffApiRequest();
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
   const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { data: staffRow } = await supabase
-    .from("staff")
-    .select("id, role, is_active")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (!staffRow || !staffRow.is_active) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  if (staffRow.role === "admin" || staffRow.role === "super_admin") {
-    const { data: aal } =
-      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal?.currentLevel !== "aal2") {
-      return NextResponse.json({ error: "2FA required" }, { status: 403 });
-    }
-  }
-
   const { data: appRow } = await supabase
     .from("applications")
     .select("id, resume_path")
@@ -77,7 +67,7 @@ export async function GET(
         : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
   await recordAuditLog({
-    actorId: user.id,
+    actorId: auth.staff.userId,
     action: "resume_downloaded",
     entity: "applications",
     entityId: applicationId,
@@ -91,7 +81,7 @@ export async function GET(
       "Content-Type": contentType,
       "Content-Disposition": `attachment; filename="applicant-resume-${applicationId.slice(0, 8)}${ext}"`,
       "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "no-store",
+      "Cache-Control": "private, no-store",
     },
   });
 }

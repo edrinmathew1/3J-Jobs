@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireActiveStaff } from "@/lib/auth/staff";
+import { escapeIlikePattern } from "@/lib/security/redact";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -31,7 +32,7 @@ export default async function AdminAuditPage({
     .limit(100);
 
   if (actionFilter) {
-    query = query.ilike("action", `%${actionFilter}%`);
+    query = query.ilike("action", `%${escapeIlikePattern(actionFilter)}%`);
   }
   if (entityFilter) {
     query = query.eq("entity", entityFilter);
