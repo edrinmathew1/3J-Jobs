@@ -134,6 +134,51 @@ export async function staffSignInAction(
   };
 }
 
+export async function verifyTwoFactorCodeAction(
+  factorId: string,
+  code: string
+): Promise<AdminAuthResult> {
+  try {
+    await assertSameOrigin();
+  } catch {
+    return { ok: false, message: "Invalid request origin." };
+  }
+
+  const cleanCode = code.trim();
+  if (!/^\d{6}$/.test(cleanCode) || !factorId) {
+    return { ok: false, message: "Enter a valid 6-digit authenticator code." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { ok: false, message: "Session expired. Please sign in again." };
+  }
+
+  const { error } = await supabase.auth.mfa.challengeAndVerify({
+    factorId,
+    code: cleanCode,
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      message: "Invalid 6-digit code. Please check your authenticator app.",
+    };
+  }
+
+  await recordAuditLog({
+    actorId: user.id,
+    action: "staff_2fa_verified",
+    entity: "staff",
+    entityId: user.id,
+  });
+
+  return { ok: true, redirectTo: "/admin" };
+}
+
 export async function recordTwoFactorVerifiedAction(): Promise<void> {
   await assertSameOrigin();
   const supabase = await createSupabaseServerClient();

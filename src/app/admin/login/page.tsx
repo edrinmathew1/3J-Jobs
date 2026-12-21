@@ -46,7 +46,6 @@ function StaffLoginForm() {
       }
 
       router.push(res.redirectTo ?? "/admin");
-      router.refresh();
     } finally {
       setLoading(false);
     }
