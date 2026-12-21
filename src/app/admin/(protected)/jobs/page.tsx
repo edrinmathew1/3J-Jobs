@@ -4,7 +4,6 @@ import { Plus } from "lucide-react";
 import { JobsTableActions } from "@/components/admin/JobsTableActions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { isAdminRole, requireActiveStaff } from "@/lib/auth/staff";
 import type { JobStatus } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -72,16 +71,16 @@ export default async function AdminJobsPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Job Postings</h1>
-          <p className="text-muted-foreground text-sm">
-            Create, edit, publish, close, or duplicate jobs. Publishing updates
-            the public site immediately.
+          <h1 className="text-2xl font-normal tracking-tight">Job postings</h1>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Publish or update roles — changes go live on the careers portal
+            immediately.
           </p>
         </div>
         <Link href="/admin/jobs/new">
           <Button>
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Create Job
+            New job
           </Button>
         </Link>
       </div>
@@ -89,20 +88,20 @@ export default async function AdminJobsPage({
       <form
         method="GET"
         action="/admin/jobs"
-        className="border-border bg-card flex flex-wrap items-center gap-3 rounded-xl border p-3"
+        className="border-border flex flex-wrap items-center gap-3 border-y py-3"
       >
         <input
           type="search"
           name="q"
           defaultValue={q}
           placeholder="Search job title..."
-          className="border-input bg-background h-10 min-w-[200px] flex-1 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-9 min-w-[200px] flex-1 rounded-md border px-3 text-sm"
         />
         <select
           name="status"
           defaultValue={statusFilter}
           aria-label="Filter by status"
-          className="border-input bg-background h-10 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
         >
           <option value="">All statuses</option>
           <option value="draft">Draft</option>
@@ -110,92 +109,88 @@ export default async function AdminJobsPage({
           <option value="closed">Closed</option>
           <option value="archived">Archived</option>
         </select>
-        <Button type="submit" variant="secondary">
+        <Button type="submit" variant="secondary" size="sm">
           Filter
         </Button>
       </form>
 
-      <Card>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-border bg-muted/40 text-muted-foreground border-b text-xs uppercase">
-                <tr>
-                  <th className="px-4 py-3">Role</th>
-                  <th className="px-4 py-3">Domain</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Applicants</th>
-                  <th className="px-4 py-3">Closing</th>
-                  <th className="px-4 py-3">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-border divide-y">
-                {rows.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={6}
-                      className="text-muted-foreground px-4 py-8 text-center"
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-border text-muted-foreground border-b text-xs">
+            <tr>
+              <th className="py-3 pr-4 font-medium">Role</th>
+              <th className="px-4 py-3 font-medium">Domain</th>
+              <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">Applicants</th>
+              <th className="px-4 py-3 font-medium">Closing</th>
+              <th className="py-3 pl-4 font-medium">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-border/70 divide-y">
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="text-muted-foreground py-10 text-center"
+                >
+                  No job postings found.
+                </td>
+              </tr>
+            ) : (
+              rows.map((job) => (
+                <tr key={job.id} className="hover:bg-secondary/40">
+                  <td className="py-3.5 pr-4">
+                    <Link
+                      href={`/admin/jobs/${job.id}`}
+                      className="hover:text-primary font-medium hover:underline"
                     >
-                      No job postings found.
-                    </td>
-                  </tr>
-                ) : (
-                  rows.map((job) => (
-                    <tr key={job.id} className="hover:bg-muted/20">
-                      <td className="px-4 py-3">
-                        <Link
-                          href={`/admin/jobs/${job.id}`}
-                          className="hover:text-primary font-semibold hover:underline"
-                        >
-                          {job.title}
-                        </Link>
-                        <p className="text-muted-foreground text-xs">
-                          {job.location} • {job.openings} open
-                        </p>
-                      </td>
-                      <td className="text-muted-foreground px-4 py-3">
-                        {job.domain?.name ?? "—"}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge
-                          variant={
-                            job.status === "published"
-                              ? "default"
-                              : job.status === "closed"
-                                ? "destructive"
-                                : "secondary"
-                          }
-                          className="uppercase"
-                        >
-                          {job.status}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3">
-                        <Link
-                          href={`/admin/applicants?jobId=${job.id}`}
-                          className="text-primary font-semibold hover:underline"
-                        >
-                          {countByJob.get(job.id) ?? 0}
-                        </Link>
-                      </td>
-                      <td className="text-muted-foreground px-4 py-3 text-xs">
-                        {job.closing_date ?? "Open"}
-                      </td>
-                      <td className="px-4 py-3">
-                        <JobsTableActions
-                          jobId={job.id}
-                          status={job.status}
-                          canDelete={isAdminRole(staff.role)}
-                        />
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+                      {job.title}
+                    </Link>
+                    <p className="text-muted-foreground text-xs">
+                      {job.location} · {job.openings} open
+                    </p>
+                  </td>
+                  <td className="text-muted-foreground px-4 py-3.5">
+                    {job.domain?.name ?? "—"}
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <Badge
+                      variant={
+                        job.status === "published"
+                          ? "secondary"
+                          : job.status === "closed"
+                            ? "destructive"
+                            : "outline"
+                      }
+                      className="capitalize"
+                    >
+                      {job.status}
+                    </Badge>
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <Link
+                      href={`/admin/applicants?jobId=${job.id}`}
+                      className="text-primary font-medium hover:underline"
+                    >
+                      {countByJob.get(job.id) ?? 0}
+                    </Link>
+                  </td>
+                  <td className="text-muted-foreground px-4 py-3.5 text-xs">
+                    {job.closing_date ?? "Open"}
+                  </td>
+                  <td className="py-3.5 pl-4">
+                    <JobsTableActions
+                      jobId={job.id}
+                      status={job.status}
+                      canDelete={isAdminRole(staff.role)}
+                    />
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

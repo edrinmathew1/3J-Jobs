@@ -5,7 +5,6 @@ import {
   ApplicantsWorkspace,
   type ApplicantListRow,
 } from "@/components/admin/ApplicantsWorkspace";
-import { RealtimeApplicantsListener } from "@/components/admin/RealtimeApplicantsListener";
 import { Button } from "@/components/ui/button";
 import { requireActiveStaff } from "@/lib/auth/staff";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -87,42 +86,39 @@ export default async function AdminApplicantsPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Applicants</h1>
-          <p className="text-muted-foreground text-sm">
-            Filter candidates, update pipeline stages, inspect resumes, and
+          <h1 className="text-2xl font-normal tracking-tight">Applicants</h1>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Filter candidates, update pipeline stages, review resumes, and
             export CSV.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <RealtimeApplicantsListener />
-          <a href={exportHref}>
-            <Button variant="outline" size="sm">
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Export CSV
-            </Button>
-          </a>
-        </div>
+        <a href={exportHref}>
+          <Button variant="outline" size="sm">
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Export CSV
+          </Button>
+        </a>
       </div>
 
       <form
         method="GET"
         action="/admin/applicants"
-        className="border-border bg-card grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="border-border grid gap-3 border-y py-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <input
           type="search"
           name="q"
           defaultValue={q}
           placeholder="Search name, email, or phone..."
-          className="border-input bg-background h-10 rounded-md border px-3 text-sm sm:col-span-2"
+          className="border-input bg-background h-9 rounded-md border px-3 text-sm sm:col-span-2"
         />
 
         <select
           name="jobId"
           defaultValue={jobId}
           aria-label="Filter by job"
-          className="border-input bg-background h-10 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
         >
           <option value="">All jobs</option>
           {(jobs ?? []).map((j) => (
@@ -136,7 +132,7 @@ export default async function AdminApplicantsPage({
           name="domainId"
           defaultValue={domainId}
           aria-label="Filter by domain"
-          className="border-input bg-background h-10 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
         >
           <option value="">All domains</option>
           {(domains ?? []).map((d) => (
@@ -150,7 +146,7 @@ export default async function AdminApplicantsPage({
           name="status"
           defaultValue={status}
           aria-label="Filter by pipeline status"
-          className="border-input bg-background h-10 rounded-md border px-3 text-sm capitalize"
+          className="border-input bg-background h-9 rounded-md border px-3 text-sm capitalize"
         >
           <option value="">All statuses</option>
           {APPLICATION_STATUSES.map((s) => (
@@ -168,7 +164,7 @@ export default async function AdminApplicantsPage({
           defaultValue={expMin}
           placeholder="Min exp (yrs)"
           aria-label="Minimum years of experience"
-          className="border-input bg-background h-10 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
         />
 
         <input
@@ -176,7 +172,7 @@ export default async function AdminApplicantsPage({
           name="from"
           defaultValue={from}
           aria-label="Applied from date"
-          className="border-input bg-background h-10 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
         />
 
         <input
@@ -184,12 +180,12 @@ export default async function AdminApplicantsPage({
           name="to"
           defaultValue={to}
           aria-label="Applied to date"
-          className="border-input bg-background h-10 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
         />
 
         <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-4">
-          <Button type="submit" size="sm">
-            Apply Filters
+          <Button type="submit" variant="secondary" size="sm">
+            Apply filters
           </Button>
           <Link href="/admin/applicants">
             <Button type="button" variant="ghost" size="sm">

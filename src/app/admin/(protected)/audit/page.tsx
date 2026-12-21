@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { requireActiveStaff } from "@/lib/auth/staff";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -43,8 +42,8 @@ export default async function AdminAuditPage({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Audit Log</h1>
-        <p className="text-muted-foreground text-sm">
+        <h1 className="text-2xl font-normal tracking-tight">Audit log</h1>
+        <p className="text-muted-foreground mt-1 text-sm">
           Immutable append-only record of staff logins, job changes, applicant
           updates, resume views, CSV exports, and role changes.
         </p>
@@ -53,20 +52,20 @@ export default async function AdminAuditPage({
       <form
         method="GET"
         action="/admin/audit"
-        className="border-border bg-card flex flex-wrap items-center gap-3 rounded-xl border p-3"
+        className="border-border flex flex-wrap items-center gap-3 border-y py-3"
       >
         <input
           type="search"
           name="action"
           defaultValue={actionFilter}
           placeholder="Filter by action (e.g. resume_viewed, job_created)"
-          className="border-input bg-background h-10 min-w-[220px] flex-1 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-9 min-w-[220px] flex-1 rounded-md border px-3 text-sm"
         />
         <select
           name="entity"
           defaultValue={entityFilter}
           aria-label="Filter by entity"
-          className="border-input bg-background h-10 rounded-md border px-3 text-sm"
+          className="border-input bg-background h-9 rounded-md border px-3 text-sm"
         >
           <option value="">All entities</option>
           <option value="staff">staff</option>
@@ -86,61 +85,55 @@ export default async function AdminAuditPage({
         </Link>
       </form>
 
-      <Card>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="border-border bg-muted/40 text-muted-foreground border-b text-xs uppercase">
-                <tr>
-                  <th className="px-4 py-3">Timestamp</th>
-                  <th className="px-4 py-3">Action</th>
-                  <th className="px-4 py-3">Entity</th>
-                  <th className="px-4 py-3">Actor / IP</th>
-                  <th className="px-4 py-3">Metadata</th>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs sm:text-sm">
+          <thead className="border-border text-muted-foreground border-b text-xs">
+            <tr>
+              <th className="py-3 pr-4 font-medium">Timestamp</th>
+              <th className="px-4 py-3 font-medium">Action</th>
+              <th className="px-4 py-3 font-medium">Entity</th>
+              <th className="px-4 py-3 font-medium">Actor / IP</th>
+              <th className="py-3 pl-4 font-medium">Metadata</th>
+            </tr>
+          </thead>
+          <tbody className="divide-border/70 divide-y">
+            {(logs ?? []).length === 0 ? (
+              <tr>
+                <td
+                  colSpan={5}
+                  className="text-muted-foreground py-10 text-center"
+                >
+                  No audit events found.
+                </td>
+              </tr>
+            ) : (
+              (logs ?? []).map((entry) => (
+                <tr key={entry.id} className="hover:bg-secondary/40">
+                  <td className="text-muted-foreground py-3 pr-4 text-xs whitespace-nowrap">
+                    {new Date(entry.created_at).toLocaleString("en-IN")}
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge variant="outline" className="font-mono text-xs">
+                      {entry.action}
+                    </Badge>
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs">
+                    {entry.entity}
+                    {entry.entity_id ? `:${entry.entity_id.slice(0, 8)}` : ""}
+                  </td>
+                  <td className="text-muted-foreground px-4 py-3 font-mono text-xs">
+                    {entry.actor_id ? entry.actor_id.slice(0, 8) : "system"}
+                    {entry.ip ? ` (${entry.ip})` : ""}
+                  </td>
+                  <td className="text-muted-foreground py-3 pl-4 font-mono text-xs">
+                    {JSON.stringify(entry.metadata)}
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-border divide-y">
-                {(logs ?? []).length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={5}
-                      className="text-muted-foreground px-4 py-8 text-center"
-                    >
-                      No audit events found.
-                    </td>
-                  </tr>
-                ) : (
-                  (logs ?? []).map((entry) => (
-                    <tr key={entry.id}>
-                      <td className="text-muted-foreground px-4 py-3 text-xs whitespace-nowrap">
-                        {new Date(entry.created_at).toLocaleString("en-IN")}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge variant="outline" className="font-mono text-xs">
-                          {entry.action}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs">
-                        {entry.entity}
-                        {entry.entity_id
-                          ? `:${entry.entity_id.slice(0, 8)}`
-                          : ""}
-                      </td>
-                      <td className="text-muted-foreground px-4 py-3 font-mono text-xs">
-                        {entry.actor_id ? entry.actor_id.slice(0, 8) : "system"}
-                        {entry.ip ? ` (${entry.ip})` : ""}
-                      </td>
-                      <td className="text-muted-foreground px-4 py-3 font-mono text-xs">
-                        {JSON.stringify(entry.metadata)}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

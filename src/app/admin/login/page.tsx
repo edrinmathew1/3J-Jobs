@@ -52,8 +52,8 @@ function StaffLoginForm() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#09111f] via-[#0f295c] to-[#1d4ed8] px-4 py-12">
-      <Card className="border-border/70 bg-card/95 w-full max-w-md shadow-2xl backdrop-blur">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#eff6ff] via-white to-[#dbeafe] px-4 py-12">
+      <Card className="border-border w-full max-w-md bg-white/95 shadow-sm">
         <CardHeader className="text-center">
           <div className="bg-primary text-primary-foreground mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl">
             <Briefcase className="h-6 w-6" aria-hidden="true" />

@@ -1,0 +1,49 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Search } from "lucide-react";
+import { ThemeToggle } from "@/components/admin/ThemeToggle";
+import { RealtimeApplicantsListener } from "@/components/admin/RealtimeApplicantsListener";
+
+function getPageTitle(pathname: string): string {
+  if (pathname === "/admin") return "Dashboard";
+  if (pathname.startsWith("/admin/jobs/new")) return "New Job";
+  if (pathname.startsWith("/admin/jobs/")) return "Edit Job";
+  if (pathname.startsWith("/admin/jobs")) return "Jobs";
+  if (pathname.startsWith("/admin/applicants")) return "Applicants";
+  if (pathname.startsWith("/admin/domains")) return "Domains";
+  if (pathname.startsWith("/admin/staff")) return "Staff & Roles";
+  if (pathname.startsWith("/admin/audit")) return "Audit Log";
+  return "CRM";
+}
+
+export function CrmTopBar({ staffEmail }: { staffEmail: string }) {
+  const pathname = usePathname();
+  const title = getPageTitle(pathname);
+  const initial = staffEmail.trim().charAt(0).toUpperCase() || "S";
+
+  return (
+    <header className="border-border bg-background/90 sticky top-0 z-30 hidden h-14 items-center justify-between border-b px-8 backdrop-blur md:flex">
+      <p className="text-foreground text-sm font-medium">{title}</p>
+
+      <div className="flex items-center gap-3">
+        <RealtimeApplicantsListener />
+        <Link
+          href="/admin/applicants"
+          className="border-border bg-muted/40 text-muted-foreground hover:bg-secondary hover:text-foreground inline-flex h-8 items-center gap-2 rounded-md border px-3 text-xs transition-colors"
+        >
+          <Search className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Search applicants</span>
+        </Link>
+        <ThemeToggle />
+        <div
+          title={staffEmail}
+          className="bg-secondary text-primary ring-border flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ring-1"
+        >
+          {initial}
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -21,7 +21,6 @@ import {
 } from "@/actions/crm-applicants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import type { ApplicationStatus } from "@/lib/supabase/database.types";
 import { APPLICATION_STATUSES } from "@/lib/validation/crm";
 
@@ -202,112 +201,108 @@ export function ApplicantsWorkspace({ initialRows }: ApplicantsWorkspaceProps) {
         </div>
       )}
 
-      <Card>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-border bg-muted/40 text-muted-foreground border-b text-xs uppercase">
-                <tr>
-                  <th className="w-10 px-4 py-3">
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-border text-muted-foreground border-b text-xs">
+            <tr>
+              <th className="w-10 py-3 pr-3">
+                <input
+                  type="checkbox"
+                  aria-label="Select all applicants"
+                  checked={allSelected}
+                  onChange={toggleSelectAll}
+                  className="border-input h-4 w-4 rounded"
+                />
+              </th>
+              <th className="px-4 py-3 font-medium">Candidate</th>
+              <th className="px-4 py-3 font-medium">Job / Domain</th>
+              <th className="px-4 py-3 font-medium">Exp</th>
+              <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">Applied</th>
+              <th className="py-3 pl-4 font-medium">Details</th>
+            </tr>
+          </thead>
+          <tbody className="divide-border/70 divide-y">
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={7}
+                  className="text-muted-foreground py-12 text-center"
+                >
+                  No applicants match your filters.
+                </td>
+              </tr>
+            ) : (
+              rows.map((row) => (
+                <tr key={row.id} className="hover:bg-secondary/40">
+                  <td className="py-3.5 pr-3">
                     <input
                       type="checkbox"
-                      aria-label="Select all applicants"
-                      checked={allSelected}
-                      onChange={toggleSelectAll}
+                      aria-label={`Select ${row.full_name}`}
+                      checked={selectedIds.includes(row.id)}
+                      onChange={() => toggleSelectOne(row.id)}
                       className="border-input h-4 w-4 rounded"
                     />
-                  </th>
-                  <th className="px-4 py-3">Candidate</th>
-                  <th className="px-4 py-3">Job / Domain</th>
-                  <th className="px-4 py-3">Exp</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Applied</th>
-                  <th className="px-4 py-3">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-border divide-y">
-                {rows.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      className="text-muted-foreground px-4 py-10 text-center"
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <button
+                      type="button"
+                      onClick={() => void openDrawer(row.id)}
+                      className="hover:text-primary text-left font-medium hover:underline"
                     >
-                      No applicants match your filters.
-                    </td>
-                  </tr>
-                ) : (
-                  rows.map((row) => (
-                    <tr key={row.id} className="hover:bg-muted/20">
-                      <td className="px-4 py-3">
-                        <input
-                          type="checkbox"
-                          aria-label={`Select ${row.full_name}`}
-                          checked={selectedIds.includes(row.id)}
-                          onChange={() => toggleSelectOne(row.id)}
-                          className="border-input h-4 w-4 rounded"
-                        />
-                      </td>
-                      <td className="px-4 py-3">
-                        <button
-                          type="button"
-                          onClick={() => void openDrawer(row.id)}
-                          className="hover:text-primary text-left font-semibold hover:underline"
-                        >
-                          {row.full_name}
-                        </button>
-                        <p className="text-muted-foreground text-xs">
-                          {row.email} • {row.phone}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="font-medium">{row.job?.title ?? "—"}</p>
-                        <p className="text-muted-foreground text-xs">
-                          {row.domain?.name ?? "—"}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        {row.experience_years} yrs
-                      </td>
-                      <td className="px-4 py-3">
-                        <select
-                          aria-label={`Change status for ${row.full_name}`}
-                          value={row.status}
-                          onChange={(e) =>
-                            void handleStatusChange(
-                              [row.id],
-                              e.target.value as ApplicationStatus
-                            )
-                          }
-                          className="border-input bg-background h-8 rounded-md border px-2 text-xs font-medium capitalize"
-                        >
-                          {APPLICATION_STATUSES.map((s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="text-muted-foreground px-4 py-3 text-xs">
-                        {new Date(row.created_at).toLocaleDateString("en-IN")}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => void openDrawer(row.id)}
-                        >
-                          Review
-                        </Button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+                      {row.full_name}
+                    </button>
+                    <p className="text-muted-foreground text-xs">
+                      {row.email} · {row.phone}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <p className="font-medium">{row.job?.title ?? "—"}</p>
+                    <p className="text-muted-foreground text-xs">
+                      {row.domain?.name ?? "—"}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3.5 text-xs">
+                    {row.experience_years} yrs
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <select
+                      aria-label={`Change status for ${row.full_name}`}
+                      value={row.status}
+                      onChange={(e) =>
+                        void handleStatusChange(
+                          [row.id],
+                          e.target.value as ApplicationStatus
+                        )
+                      }
+                      className="border-input bg-background h-8 rounded-md border px-2 text-xs font-medium capitalize"
+                    >
+                      {APPLICATION_STATUSES.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="text-muted-foreground px-4 py-3.5 text-xs">
+                    {new Date(row.created_at).toLocaleDateString("en-IN")}
+                  </td>
+                  <td className="py-3.5 pl-4">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void openDrawer(row.id)}
+                    >
+                      Review
+                    </Button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
 
       {/* Slide-over Applicant Detail Drawer */}
       {drawerOpen && (
