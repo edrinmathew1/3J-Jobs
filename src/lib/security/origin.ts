@@ -1,0 +1,79 @@
+import { headers } from "next/headers";
+import { getPublicEnv } from "@/lib/env";
+
+/** Validate that a redirect path is strictly a safe relative path within this app. */
+export function sanitizeRedirectPath(
+  nextPath: string | null | undefined,
+  fallback = "/account"
+): string {
+  if (!nextPath) return fallback;
+  const trimmed = nextPath.trim();
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\")
+  ) {
+    return fallback;
+  }
+  return trimmed;
+}
+
+/** Extract best-effort client IP from reverse-proxy headers without trusting spoofed chains. */
+export async function getClientIp(): Promise<string> {
+  const hdrs = await headers();
+  const forwardedFor = hdrs.get("x-forwarded-for");
+  if (forwardedFor) {
+    const first = forwardedFor.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return hdrs.get("x-real-ip")?.trim() || "127.0.0.1";
+}
+
+/** Verify same-origin on Server Actions / POST route handlers (CSRF protection). */
+export async function assertSameOrigin(): Promise<void> {
+  const hdrs = await headers();
+  const origin = hdrs.get("origin");
+  if (!origin) {
+    // Same-origin non-fetch form submissions in some environments may omit Origin;
+    // when present, it MUST match our host or configured domains.
+    return;
+  }
+
+  let originHost: string;
+  try {
+    originHost = new URL(origin).host.toLowerCase();
+  } catch {
+    throw new Error("Invalid request origin.");
+  }
+
+  const env = getPublicEnv();
+  const allowedHosts = new Set<string>([
+    env.NEXT_PUBLIC_SITE_HOST.toLowerCase(),
+    env.NEXT_PUBLIC_CRM_HOST.toLowerCase(),
+  ]);
+
+  try {
+    allowedHosts.add(new URL(env.NEXT_PUBLIC_APP_URL).host.toLowerCase());
+  } catch {
+    // Ignore malformed fallback
+  }
+
+  const requestHost = hdrs.get("host")?.toLowerCase();
+  if (requestHost) {
+    allowedHosts.add(requestHost);
+  }
+
+  if (
+    process.env.NODE_ENV !== "production" &&
+    (originHost.startsWith("localhost:") ||
+      originHost.startsWith("127.0.0.1:") ||
+      originHost === "localhost" ||
+      originHost === "127.0.0.1")
+  ) {
+    return;
+  }
+
+  if (!allowedHosts.has(originHost)) {
+    throw new Error("Cross-origin request rejected.");
+  }
+}

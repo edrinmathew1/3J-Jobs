@@ -1,11 +1,51 @@
-export default function CandidateAccountPlaceholderPage() {
+import type { Metadata } from "next";
+import { CandidateProfileForm } from "@/components/forms/CandidateProfileForm";
+import {
+  linkGuestApplicationsForVerifiedUser,
+  requireVerifiedCandidate,
+} from "@/lib/auth/session";
+import { getActiveDomainsWithCounts } from "@/lib/jobs/queries";
+
+export const metadata: Metadata = {
+  title: "Candidate Account",
+  description:
+    "Manage your 3J Infotech Solutions candidate profile, resume, and privacy controls.",
+};
+
+export const dynamic = "force-dynamic";
+
+export default async function CandidateAccountPage() {
+  const { supabase, user } = await requireVerifiedCandidate("/account");
+
+  const [{ data: profile }, domains, linkedGuestCount] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", user.id).single(),
+    getActiveDomainsWithCounts(),
+    user.email
+      ? linkGuestApplicationsForVerifiedUser(user.id, user.email)
+      : Promise.resolve(0),
+  ]);
+
+  if (!profile) {
+    throw new Error("Unable to load candidate profile.");
+  }
+
   return (
-    <div>
-      <h1 className="text-brand-navy text-2xl font-bold">Candidate Account</h1>
-      <p className="text-muted-foreground mt-2">
-        Protected candidate profile and resume management will be built in Phase
-        3.
-      </p>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-brand-navy text-2xl font-bold tracking-tight">
+          Candidate Account
+        </h1>
+        <p className="text-muted-foreground mt-1 text-sm">
+          Keep your details and resume up to date for instant application
+          autofill.
+        </p>
+      </div>
+
+      <CandidateProfileForm
+        profile={profile}
+        domains={domains.map((d) => ({ id: d.id, name: d.name }))}
+        linkedGuestCount={linkedGuestCount}
+      />
     </div>
   );
 }
