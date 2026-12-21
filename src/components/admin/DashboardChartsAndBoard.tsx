@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Briefcase, Kanban, List, Plus, Search } from "lucide-react";
@@ -213,6 +213,10 @@ export function DashboardChartsAndBoard({
   const router = useRouter();
   const [applications, setApplications] =
     useState<AnalyticsApplicationRow[]>(initialApplications);
+
+  useEffect(() => {
+    setApplications(initialApplications);
+  }, [initialApplications]);
   const [activityTab, setActivityTab] = useState<"all" | "new" | "shortlisted">(
     "all"
   );
@@ -286,7 +290,7 @@ export function DashboardChartsAndBoard({
             <div>
               <h2
                 id="trend-heading"
-                className="text-foreground text-sm font-semibold"
+                className="text-foreground text-sm font-bold"
               >
                 Application Trend
               </h2>
@@ -335,7 +339,7 @@ export function DashboardChartsAndBoard({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2
               id="activity-heading"
-              className="text-foreground text-sm font-semibold"
+              className="text-foreground text-sm font-bold"
             >
               Recent Applicants
             </h2>
@@ -375,12 +379,10 @@ export function DashboardChartsAndBoard({
             <table className="w-full text-left text-xs sm:text-sm">
               <thead className="border-border text-muted-foreground border-b text-xs">
                 <tr>
-                  <th className="py-2.5 pr-3 font-medium">Candidate</th>
-                  <th className="px-3 py-2.5 font-medium">Status</th>
-                  <th className="px-3 py-2.5 font-medium">Exp</th>
-                  <th className="py-2.5 pl-3 text-right font-medium">
-                    Applied
-                  </th>
+                  <th className="py-2.5 pr-3 font-bold">Candidate</th>
+                  <th className="px-3 py-2.5 font-bold">Status</th>
+                  <th className="px-3 py-2.5 font-bold">Exp</th>
+                  <th className="py-2.5 pl-3 text-right font-bold">Applied</th>
                 </tr>
               </thead>
               <tbody className="divide-border/70 divide-y">
@@ -439,7 +441,7 @@ export function DashboardChartsAndBoard({
           <div>
             <h2
               id="pipeline-workspace-heading"
-              className="text-foreground text-base font-semibold"
+              className="text-foreground text-base font-bold"
             >
               Hiring Pipeline
             </h2>
@@ -617,11 +619,11 @@ export function DashboardChartsAndBoard({
             <table className="w-full text-left text-sm">
               <thead className="border-border text-muted-foreground border-b text-xs">
                 <tr>
-                  <th className="py-2.5 pr-4 font-medium">Applicant</th>
-                  <th className="px-4 py-2.5 font-medium">Role / Domain</th>
-                  <th className="px-4 py-2.5 font-medium">Qualification</th>
-                  <th className="px-4 py-2.5 font-medium">Stage</th>
-                  <th className="py-2.5 pl-4 text-right font-medium">Action</th>
+                  <th className="py-2.5 pr-4 font-bold">Applicant</th>
+                  <th className="px-4 py-2.5 font-bold">Role / Domain</th>
+                  <th className="px-4 py-2.5 font-bold">Qualification</th>
+                  <th className="px-4 py-2.5 font-bold">Stage</th>
+                  <th className="py-2.5 pl-4 text-right font-bold">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-border/70 divide-y">
@@ -684,13 +686,11 @@ export function DashboardChartsAndBoard({
             <table className="w-full text-left text-sm">
               <thead className="border-border text-muted-foreground border-b text-xs">
                 <tr>
-                  <th className="py-2.5 pr-4 font-medium">Job Title</th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                  <th className="px-4 py-2.5 font-medium">Openings</th>
-                  <th className="px-4 py-2.5 font-medium">Applicants</th>
-                  <th className="py-2.5 pl-4 text-right font-medium">
-                    Closing
-                  </th>
+                  <th className="py-2.5 pr-4 font-bold">Job Title</th>
+                  <th className="px-4 py-2.5 font-bold">Status</th>
+                  <th className="px-4 py-2.5 font-bold">Openings</th>
+                  <th className="px-4 py-2.5 font-bold">Applicants</th>
+                  <th className="py-2.5 pl-4 text-right font-bold">Closing</th>
                 </tr>
               </thead>
               <tbody className="divide-border/70 divide-y">

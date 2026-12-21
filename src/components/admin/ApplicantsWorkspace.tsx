@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Download,
@@ -44,6 +44,10 @@ interface ApplicantsWorkspaceProps {
 export function ApplicantsWorkspace({ initialRows }: ApplicantsWorkspaceProps) {
   const router = useRouter();
   const [rows, setRows] = useState<ApplicantListRow[]>(initialRows);
+
+  useEffect(() => {
+    setRows(initialRows);
+  }, [initialRows]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkStatus, setBulkStatus] = useState<ApplicationStatus>("reviewed");
   const [bulkSaving, setBulkSaving] = useState(false);
@@ -214,12 +218,12 @@ export function ApplicantsWorkspace({ initialRows }: ApplicantsWorkspaceProps) {
                   className="border-input h-4 w-4 rounded"
                 />
               </th>
-              <th className="px-4 py-3 font-medium">Candidate</th>
-              <th className="px-4 py-3 font-medium">Job / Domain</th>
-              <th className="px-4 py-3 font-medium">Exp</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Applied</th>
-              <th className="py-3 pl-4 font-medium">Details</th>
+              <th className="px-4 py-3 font-bold">Candidate</th>
+              <th className="px-4 py-3 font-bold">Job / Domain</th>
+              <th className="px-4 py-3 font-bold">Exp</th>
+              <th className="px-4 py-3 font-bold">Status</th>
+              <th className="px-4 py-3 font-bold">Applied</th>
+              <th className="py-3 pl-4 font-bold">Details</th>
             </tr>
           </thead>
           <tbody className="divide-border/70 divide-y">

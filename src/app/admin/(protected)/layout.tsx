@@ -12,28 +12,31 @@ export default async function ProtectedAdminLayout({
   const supabase = await createSupabaseServerClient();
   const todayIso = new Date().toISOString().slice(0, 10);
 
-  const [{ count: newAppsCount }, { data: pubJobs }] = await Promise.all([
-    supabase
-      .from("applications")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "new"),
-    supabase.from("jobs").select("id, closing_date").eq("status", "published"),
-  ]);
-
-  const openJobsCount = (pubJobs ?? []).filter(
-    (j) => !j.closing_date || j.closing_date >= todayIso
-  ).length;
+  const [{ count: newAppsCount }, { count: openJobsCount }] = await Promise.all(
+    [
+      supabase
+        .from("applications")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "new"),
+      supabase
+        .from("jobs")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "published")
+        .or(`closing_date.is.null,closing_date.gte.${todayIso}`),
+    ]
+  );
 
   return (
     <div className="bg-background text-foreground min-h-screen md:flex">
       <CrmSidebar
         staffEmail={staff.email}
+        staffFullName={staff.fullName}
         role={staff.role}
         newApplicantsCount={newAppsCount ?? 0}
-        openJobsCount={openJobsCount}
+        openJobsCount={openJobsCount ?? 0}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <CrmTopBar staffEmail={staff.email} />
+        <CrmTopBar staffEmail={staff.email} staffFullName={staff.fullName} />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-8 sm:py-8">
           {children}
         </main>

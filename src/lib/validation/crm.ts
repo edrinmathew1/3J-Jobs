@@ -121,6 +121,35 @@ export const updateStaffSchema = z.object({
   isActive: z.boolean(),
 });
 
+export const staffProfileUpdateSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, "Display name must be at least 2 characters.")
+    .max(80, "Display name must be 80 characters or fewer."),
+});
+
+export const staffPasswordChangeSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(6, "Current password is required.")
+      .max(128),
+    newPassword: z
+      .string()
+      .min(8, "New password must be at least 8 characters.")
+      .max(128),
+    confirmPassword: z.string().min(8).max(128),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    message: "New password and confirmation do not match.",
+    path: ["confirmPassword"],
+  })
+  .refine((d) => d.newPassword !== d.currentPassword, {
+    message: "New password must be different from your current password.",
+    path: ["newPassword"],
+  });
+
 export function slugifyText(input: string): string {
   return input
     .toLowerCase()

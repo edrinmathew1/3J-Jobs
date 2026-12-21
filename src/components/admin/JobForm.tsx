@@ -142,7 +142,7 @@ export function JobForm({ domains, initialJob }: JobFormProps) {
   return (
     <form onSubmit={handleSubmit} className="max-w-4xl space-y-8">
       <div>
-        <h1 className="text-2xl font-normal tracking-tight">
+        <h1 className="text-2xl font-bold tracking-tight">
           {isEditing ? "Edit job posting" : "New job posting"}
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">

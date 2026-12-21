@@ -117,10 +117,10 @@ export function DomainsManager({ domains, canDelete }: DomainsManagerProps) {
         <table className="w-full text-left text-sm">
           <thead className="border-border text-muted-foreground border-b text-xs">
             <tr>
-              <th className="py-3 pr-4 font-medium">Name</th>
-              <th className="px-4 py-3 font-medium">Slug</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="py-3 pl-4 font-medium">Actions</th>
+              <th className="py-3 pr-4 font-bold">Name</th>
+              <th className="px-4 py-3 font-bold">Slug</th>
+              <th className="px-4 py-3 font-bold">Status</th>
+              <th className="py-3 pl-4 font-bold">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-border/70 divide-y">

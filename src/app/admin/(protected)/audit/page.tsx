@@ -42,7 +42,7 @@ export default async function AdminAuditPage({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-normal tracking-tight">Audit log</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Audit log</h1>
         <p className="text-muted-foreground mt-1 text-sm">
           Immutable append-only record of staff logins, job changes, applicant
           updates, resume views, CSV exports, and role changes.
@@ -89,11 +89,11 @@ export default async function AdminAuditPage({
         <table className="w-full text-left text-xs sm:text-sm">
           <thead className="border-border text-muted-foreground border-b text-xs">
             <tr>
-              <th className="py-3 pr-4 font-medium">Timestamp</th>
-              <th className="px-4 py-3 font-medium">Action</th>
-              <th className="px-4 py-3 font-medium">Entity</th>
-              <th className="px-4 py-3 font-medium">Actor / IP</th>
-              <th className="py-3 pl-4 font-medium">Metadata</th>
+              <th className="py-3 pr-4 font-bold">Timestamp</th>
+              <th className="px-4 py-3 font-bold">Action</th>
+              <th className="px-4 py-3 font-bold">Entity</th>
+              <th className="px-4 py-3 font-bold">Actor / IP</th>
+              <th className="py-3 pl-4 font-bold">Metadata</th>
             </tr>
           </thead>
           <tbody className="divide-border/70 divide-y">

@@ -129,10 +129,10 @@ export function StaffManager({
         <table className="w-full text-left text-sm">
           <thead className="border-border text-muted-foreground border-b text-xs">
             <tr>
-              <th className="py-3 pr-4 font-medium">Staff Email</th>
-              <th className="px-4 py-3 font-medium">Role</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="py-3 pl-4 font-medium">Actions</th>
+              <th className="py-3 pr-4 font-bold">Staff Email</th>
+              <th className="px-4 py-3 font-bold">Role</th>
+              <th className="px-4 py-3 font-bold">Status</th>
+              <th className="py-3 pl-4 font-bold">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-border/70 divide-y">

@@ -10,6 +10,7 @@ import {
   LogOut,
   Menu,
   ShieldCheck,
+  UserCircle2,
   UserCog,
   Users,
   X,
@@ -21,6 +22,7 @@ import { cn } from "@/lib/utils";
 
 interface CrmSidebarProps {
   staffEmail: string;
+  staffFullName?: string | null;
   role: StaffRole;
   newApplicantsCount?: number;
   openJobsCount?: number;
@@ -39,6 +41,7 @@ interface NavGroup {
 
 export function CrmSidebar({
   staffEmail,
+  staffFullName,
   role,
   newApplicantsCount = 0,
   openJobsCount = 0,
@@ -46,8 +49,9 @@ export function CrmSidebar({
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const isAdmin = role === "admin" || role === "super_admin";
-  const staffInitial = staffEmail.trim().charAt(0).toUpperCase() || "S";
-  const staffName = staffEmail.split("@")[0] ?? "Staff";
+  const staffName =
+    staffFullName?.trim() || staffEmail.split("@")[0] || "Staff";
+  const staffInitial = staffName.charAt(0).toUpperCase() || "S";
 
   const groups: NavGroup[] = [
     {
@@ -102,6 +106,17 @@ export function CrmSidebar({
           },
         ]
       : []),
+    {
+      label: "Account",
+      items: [
+        {
+          href: "/admin/profile",
+          label: "Profile",
+          icon: UserCircle2,
+          exact: false,
+        },
+      ],
+    },
   ];
 
   const isActive = (href: string, exact: boolean) =>
@@ -126,7 +141,11 @@ export function CrmSidebar({
         </Link>
 
         {/* Staff Workspace Pill */}
-        <div className="border-border dark:bg-muted/40 flex items-center gap-2.5 rounded-lg border bg-white/80 px-2.5 py-2">
+        <Link
+          href="/admin/profile"
+          onClick={() => setMobileOpen(false)}
+          className="border-border dark:bg-muted/40 hover:border-primary/40 flex items-center gap-2.5 rounded-lg border bg-white/80 px-2.5 py-2 transition-colors"
+        >
           <span className="bg-secondary text-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold">
             {staffInitial}
           </span>
@@ -138,7 +157,7 @@ export function CrmSidebar({
               {role.replace("_", " ")}
             </p>
           </div>
-        </div>
+        </Link>
 
         <nav aria-label="CRM navigation" className="space-y-5 pt-1">
           {groups.map((group) => (

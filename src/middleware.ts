@@ -78,11 +78,22 @@ export async function middleware(request: NextRequest) {
     }
   );
 
+  const needsCandidateAuth = isCandidateProtectedPath(effectivePathname);
+  const needsAdminAuth = isAdminProtectedPath(effectivePathname);
+  const hasSupabaseCookies = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-"));
+
+  // Skip remote auth round-trip on public routes with no Supabase session cookie
+  if (!needsCandidateAuth && !needsAdminAuth && !hasSupabaseCookies) {
+    return response;
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (isCandidateProtectedPath(effectivePathname)) {
+  if (needsCandidateAuth) {
     if (!user) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/login";
@@ -96,18 +107,21 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  if (isAdminProtectedPath(effectivePathname)) {
+  if (needsAdminAuth) {
     if (!user) {
       const adminLoginUrl = request.nextUrl.clone();
       adminLoginUrl.pathname = "/admin/login";
       return NextResponse.redirect(adminLoginUrl);
     }
 
-    const { data: staffRow } = await supabase
-      .from("staff")
-      .select("role, is_active")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const [{ data: staffRow }, { data: aal }] = await Promise.all([
+      supabase
+        .from("staff")
+        .select("role, is_active")
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+    ]);
 
     if (!staffRow || !staffRow.is_active) {
       const adminLoginUrl = request.nextUrl.clone();
@@ -116,14 +130,13 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(adminLoginUrl);
     }
 
-    if (staffRow.role === "admin" || staffRow.role === "super_admin") {
-      const { data: aal } =
-        await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (aal?.currentLevel !== "aal2") {
-        const mfaUrl = request.nextUrl.clone();
-        mfaUrl.pathname = "/admin/2fa";
-        return NextResponse.redirect(mfaUrl);
-      }
+    if (
+      (staffRow.role === "admin" || staffRow.role === "super_admin") &&
+      aal?.currentLevel !== "aal2"
+    ) {
+      const mfaUrl = request.nextUrl.clone();
+      mfaUrl.pathname = "/admin/2fa";
+      return NextResponse.redirect(mfaUrl);
     }
   }
 

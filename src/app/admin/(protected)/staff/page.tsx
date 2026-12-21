@@ -16,14 +16,21 @@ export default async function AdminStaffPage() {
   const actor = await requireActiveStaff({ minRole: "admin" });
   const admin = createSupabaseAdminClient();
 
-  const [{ data: staffRows }, { data: authUsers }] = await Promise.all([
-    admin.from("staff").select("*").order("created_at", { ascending: true }),
-    admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
-  ]);
+  const { data: staffRows } = await admin
+    .from("staff")
+    .select("*")
+    .order("created_at", { ascending: true });
+
+  const resolvedUsers = await Promise.all(
+    (staffRows ?? []).map((s) => admin.auth.admin.getUserById(s.user_id))
+  );
 
   const emailById = new Map<string, string>();
-  for (const u of authUsers?.users ?? []) {
-    if (u.email) emailById.set(u.id, u.email);
+  for (const res of resolvedUsers) {
+    const u = res.data?.user;
+    if (u?.id && u.email) {
+      emailById.set(u.id, u.email);
+    }
   }
 
   const members: StaffDisplayRow[] = (staffRows ?? []).map((s) => ({

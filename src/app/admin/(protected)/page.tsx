@@ -74,7 +74,7 @@ export default async function AdminDashboardPage({
       {/* Header Row: Title + Range Selector + Export Button */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-foreground text-2xl font-semibold tracking-tight">
+          <h1 className="text-foreground text-2xl font-bold tracking-tight">
             Dashboard
           </h1>
           <p className="text-muted-foreground text-xs">

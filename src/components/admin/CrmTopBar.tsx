@@ -15,17 +15,25 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/admin/domains")) return "Domains";
   if (pathname.startsWith("/admin/staff")) return "Staff & Roles";
   if (pathname.startsWith("/admin/audit")) return "Audit Log";
+  if (pathname.startsWith("/admin/profile")) return "Profile & Account";
   return "CRM";
 }
 
-export function CrmTopBar({ staffEmail }: { staffEmail: string }) {
+export function CrmTopBar({
+  staffEmail,
+  staffFullName,
+}: {
+  staffEmail: string;
+  staffFullName?: string | null;
+}) {
   const pathname = usePathname();
   const title = getPageTitle(pathname);
-  const initial = staffEmail.trim().charAt(0).toUpperCase() || "S";
+  const displaySource = staffFullName?.trim() || staffEmail.trim();
+  const initial = displaySource.charAt(0).toUpperCase() || "S";
 
   return (
     <header className="border-border bg-background/90 sticky top-0 z-30 hidden h-14 items-center justify-between border-b px-8 backdrop-blur md:flex">
-      <p className="text-foreground text-sm font-medium">{title}</p>
+      <p className="text-foreground text-sm font-bold">{title}</p>
 
       <div className="flex items-center gap-3">
         <RealtimeApplicantsListener />
@@ -37,12 +45,14 @@ export function CrmTopBar({ staffEmail }: { staffEmail: string }) {
           <span>Search applicants</span>
         </Link>
         <ThemeToggle />
-        <div
-          title={staffEmail}
-          className="bg-secondary text-primary ring-border flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ring-1"
+        <Link
+          href="/admin/profile"
+          aria-label="Account profile"
+          title={`${staffFullName ? `${staffFullName} (${staffEmail})` : staffEmail} — Manage account`}
+          className="bg-secondary text-primary ring-border hover:ring-primary/50 flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ring-1 transition-all"
         >
           {initial}
-        </div>
+        </Link>
       </div>
     </header>
   );

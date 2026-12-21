@@ -71,7 +71,7 @@ export default async function AdminJobsPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-normal tracking-tight">Job postings</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Job postings</h1>
           <p className="text-muted-foreground mt-1 text-sm">
             Publish or update roles — changes go live on the careers portal
             immediately.
@@ -118,12 +118,12 @@ export default async function AdminJobsPage({
         <table className="w-full text-left text-sm">
           <thead className="border-border text-muted-foreground border-b text-xs">
             <tr>
-              <th className="py-3 pr-4 font-medium">Role</th>
-              <th className="px-4 py-3 font-medium">Domain</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Applicants</th>
-              <th className="px-4 py-3 font-medium">Closing</th>
-              <th className="py-3 pl-4 font-medium">Actions</th>
+              <th className="py-3 pr-4 font-bold">Role</th>
+              <th className="px-4 py-3 font-bold">Domain</th>
+              <th className="px-4 py-3 font-bold">Status</th>
+              <th className="px-4 py-3 font-bold">Applicants</th>
+              <th className="px-4 py-3 font-bold">Closing</th>
+              <th className="py-3 pl-4 font-bold">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-border/70 divide-y">
