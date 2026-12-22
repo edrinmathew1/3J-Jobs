@@ -1,7 +1,9 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { sendApplicationConfirmationEmail } from "@/lib/email/mailer";
 import { isJobAcceptingApplications } from "@/lib/jobs/format";
+import { recordAuditLog } from "@/lib/security/audit";
 import { assertSameOrigin, getClientIp } from "@/lib/security/origin";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { redactEmail, redactPhone } from "@/lib/security/redact";
@@ -360,6 +362,23 @@ export async function submitApplicationAction(
       ok: false,
       message: "We could not submit your application. Please try again.",
     };
+  }
+
+  await recordAuditLog({
+    actorId: verifiedUserId,
+    action: "application_submitted",
+    entity: "applications",
+    entityId: inserted.id,
+    metadata: { job_slug: job.slug, is_guest: !verifiedUserId },
+  });
+
+  try {
+    revalidatePath("/admin");
+    revalidatePath("/admin/applicants");
+    revalidatePath("/admin/jobs");
+    revalidatePath("/my-applications");
+  } catch {
+    // Ignore when invoked outside Next.js request context (e.g. unit tests).
   }
 
   const mailResult = await sendApplicationConfirmationEmail({

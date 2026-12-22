@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 dotenv.config({ path: path.resolve(process.cwd(), ".env.local") });
 
-const JOB_SLUG = "mock-junior-frontend-engineer";
+const JOB_SLUG = "cloud-devops-engineer-aws";
 const VALID_PDF_BYTES = Buffer.from(
   "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n"
 );

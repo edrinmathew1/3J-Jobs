@@ -1,0 +1,276 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireActiveStaff } from "@/lib/auth/staff";
+import { recordAuditLog } from "@/lib/security/audit";
+import { assertSameOrigin } from "@/lib/security/origin";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import type { ApplicationStatus } from "@/lib/supabase/database.types";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { z } from "zod";
+import {
+  applicationNoteSchema,
+  applicationStatusUpdateSchema,
+} from "@/lib/validation/crm";
+
+const uuidSchema = z.string().uuid();
+
+export interface ApplicantNoteItem {
+  id: string;
+  note: string;
+  created_at: string;
+  staff_id: string;
+  staffRole: string | null;
+}
+
+export interface ApplicantDetailData {
+  id: string;
+  full_name: string;
+  phone: string;
+  email: string;
+  expected_salary: number | null;
+  salary_currency: string;
+  salary_period: string;
+  experience_years: number;
+  qualification: string;
+  resume_path: string;
+  status: ApplicationStatus;
+  consent_at: string;
+  created_at: string;
+  job: { id: string; title: string; slug: string } | null;
+  domain: { id: string; name: string } | null;
+  notes: ApplicantNoteItem[];
+}
+
+export async function updateApplicantsStatusAction(input: unknown): Promise<{
+  ok: boolean;
+  message?: string;
+}> {
+  try {
+    await assertSameOrigin();
+  } catch {
+    return { ok: false, message: "Invalid request origin." };
+  }
+
+  const staff = await requireActiveStaff();
+  const parsed = applicationStatusUpdateSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Invalid status update payload." };
+  }
+
+  const { applicationIds, status } = parsed.data;
+  const supabase = await createSupabaseServerClient();
+
+  const { error } = await supabase
+    .from("applications")
+    .update({ status })
+    .in("id", applicationIds);
+
+  if (error) {
+    return { ok: false, message: "Failed to update application status." };
+  }
+
+  await recordAuditLog({
+    actorId: staff.userId,
+    action: "application_status_changed",
+    entity: "applications",
+    entityId: applicationIds.length === 1 ? applicationIds[0] : "bulk",
+    metadata: { count: applicationIds.length, status },
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/applicants");
+  revalidatePath("/my-applications");
+  return {
+    ok: true,
+    message: `Updated ${applicationIds.length} applicant(s) to ${status}.`,
+  };
+}
+
+export async function getApplicantDetailAction(applicationId: string): Promise<{
+  ok: boolean;
+  data?: ApplicantDetailData;
+  message?: string;
+}> {
+  await requireActiveStaff();
+  if (!uuidSchema.safeParse(applicationId).success) {
+    return { ok: false, message: "Invalid applicant identifier." };
+  }
+  const supabase = await createSupabaseServerClient();
+
+  const [{ data: appRow, error: appErr }, { data: notesRows }] =
+    await Promise.all([
+      supabase
+        .from("applications")
+        .select(
+          "id, full_name, phone, email, expected_salary, salary_currency, salary_period, experience_years, qualification, resume_path, status, consent_at, created_at, job:jobs(id, title, slug), domain:domains(id, name)"
+        )
+        .eq("id", applicationId)
+        .maybeSingle(),
+      supabase
+        .from("application_notes")
+        .select("id, note, created_at, staff_id, staff:staff(role)")
+        .eq("application_id", applicationId)
+        .order("created_at", { ascending: false }),
+    ]);
+
+  if (appErr || !appRow) {
+    return { ok: false, message: "Applicant record not found." };
+  }
+
+  const typedApp = appRow as unknown as Omit<ApplicantDetailData, "notes">;
+  const typedNotes = (
+    (notesRows ?? []) as unknown as Array<{
+      id: string;
+      note: string;
+      created_at: string;
+      staff_id: string;
+      staff: { role: string } | null;
+    }>
+  ).map((n) => ({
+    id: n.id,
+    note: n.note,
+    created_at: n.created_at,
+    staff_id: n.staff_id,
+    staffRole: n.staff?.role ?? null,
+  }));
+
+  return {
+    ok: true,
+    data: {
+      ...typedApp,
+      notes: typedNotes,
+    },
+  };
+}
+
+export async function addApplicantNoteAction(input: unknown): Promise<{
+  ok: boolean;
+  message?: string;
+}> {
+  try {
+    await assertSameOrigin();
+  } catch {
+    return { ok: false, message: "Invalid request origin." };
+  }
+
+  const staff = await requireActiveStaff();
+  const parsed = applicationNoteSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Invalid note.",
+    };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.from("application_notes").insert({
+    application_id: parsed.data.applicationId,
+    staff_id: staff.staffId,
+    note: parsed.data.note,
+  });
+
+  if (error) {
+    return { ok: false, message: "Could not save internal note." };
+  }
+
+  await recordAuditLog({
+    actorId: staff.userId,
+    action: "application_note_added",
+    entity: "application_notes",
+    entityId: parsed.data.applicationId,
+  });
+
+  return { ok: true };
+}
+
+export async function deleteApplicantNoteAction(noteId: string): Promise<{
+  ok: boolean;
+  message?: string;
+}> {
+  try {
+    await assertSameOrigin();
+  } catch {
+    return { ok: false, message: "Invalid request origin." };
+  }
+
+  const staff = await requireActiveStaff();
+  if (!uuidSchema.safeParse(noteId).success) {
+    return { ok: false, message: "Invalid note identifier." };
+  }
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("application_notes")
+    .delete()
+    .eq("id", noteId);
+
+  if (error) {
+    return { ok: false, message: "Unable to delete note." };
+  }
+
+  await recordAuditLog({
+    actorId: staff.userId,
+    action: "application_note_deleted",
+    entity: "application_notes",
+    entityId: noteId,
+  });
+
+  return { ok: true };
+}
+
+export async function getApplicantResumeUrlAction(
+  applicationId: string
+): Promise<{
+  ok: boolean;
+  signedUrl?: string;
+  downloadRouteUrl?: string;
+  message?: string;
+}> {
+  try {
+    await assertSameOrigin();
+  } catch {
+    return { ok: false, message: "Invalid request origin." };
+  }
+
+  const staff = await requireActiveStaff();
+  if (!uuidSchema.safeParse(applicationId).success) {
+    return { ok: false, message: "Invalid applicant identifier." };
+  }
+  const supabase = await createSupabaseServerClient();
+
+  const { data: appRow } = await supabase
+    .from("applications")
+    .select("id, resume_path")
+    .eq("id", applicationId)
+    .maybeSingle();
+
+  if (!appRow || !appRow.resume_path) {
+    return {
+      ok: false,
+      message: "No resume file attached to this application.",
+    };
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin.storage
+    .from("resumes")
+    .createSignedUrl(appRow.resume_path, 60, { download: true });
+
+  if (error || !data?.signedUrl) {
+    return { ok: false, message: "Could not generate signed resume link." };
+  }
+
+  await recordAuditLog({
+    actorId: staff.userId,
+    action: "resume_viewed",
+    entity: "applications",
+    entityId: applicationId,
+    metadata: { ttl_seconds: 60 },
+  });
+
+  return {
+    ok: true,
+    signedUrl: data.signedUrl,
+    downloadRouteUrl: `/api/admin/resumes/${applicationId}`,
+  };
+}

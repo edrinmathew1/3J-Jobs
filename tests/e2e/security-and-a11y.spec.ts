@@ -7,7 +7,7 @@ test.describe("Security headers & WCAG 2.1 AA checks", () => {
     for (const route of [
       "/",
       "/jobs",
-      "/jobs/mock-senior-react-nextjs-developer",
+      "/jobs/senior-full-stack-engineer-nextjs",
     ]) {
       const res = await request.get(route);
       expect(res.status()).toBe(200);

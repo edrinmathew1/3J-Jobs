@@ -33,15 +33,17 @@ export async function getClientIp(): Promise<string> {
 export async function assertSameOrigin(): Promise<void> {
   const hdrs = await headers();
   const origin = hdrs.get("origin");
-  if (!origin) {
-    // Same-origin non-fetch form submissions in some environments may omit Origin;
-    // when present, it MUST match our host or configured domains.
+  const referer = hdrs.get("referer");
+  const candidateUrl = origin ?? referer;
+
+  if (!candidateUrl) {
+    // Allow non-browser / test invocations that supply neither Origin nor Referer.
     return;
   }
 
-  let originHost: string;
+  let candidateHost: string;
   try {
-    originHost = new URL(origin).host.toLowerCase();
+    candidateHost = new URL(candidateUrl).host.toLowerCase();
   } catch {
     throw new Error("Invalid request origin.");
   }
@@ -65,15 +67,15 @@ export async function assertSameOrigin(): Promise<void> {
 
   if (
     process.env.NODE_ENV !== "production" &&
-    (originHost.startsWith("localhost:") ||
-      originHost.startsWith("127.0.0.1:") ||
-      originHost === "localhost" ||
-      originHost === "127.0.0.1")
+    (candidateHost.startsWith("localhost:") ||
+      candidateHost.startsWith("127.0.0.1:") ||
+      candidateHost === "localhost" ||
+      candidateHost === "127.0.0.1")
   ) {
     return;
   }
 
-  if (!allowedHosts.has(originHost)) {
+  if (!allowedHosts.has(candidateHost)) {
     throw new Error("Cross-origin request rejected.");
   }
 }

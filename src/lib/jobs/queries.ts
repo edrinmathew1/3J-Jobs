@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { z } from "zod";
+import { escapeIlikePattern } from "@/lib/security/redact";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
 import type {
   JobStatus,
@@ -227,7 +228,10 @@ export async function listPublicJobs(
   }
 
   if (filters.location) {
-    query = query.ilike("location", `%${filters.location}%`);
+    query = query.ilike(
+      "location",
+      `%${escapeIlikePattern(filters.location)}%`
+    );
   }
 
   if (filters.work_mode) {

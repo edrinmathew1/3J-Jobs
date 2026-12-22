@@ -6,42 +6,45 @@ import {
   isCandidateProtectedPath,
   resolveHostRouting,
 } from "@/lib/auth/middleware-logic";
-import { applySecurityHeaders, buildCspHeader } from "@/lib/security/headers";
+import {
+  applySecurityHeaders,
+  buildCspHeader,
+  generateCspNonce,
+} from "@/lib/security/headers";
 import type { Database } from "@/lib/supabase/database.types";
-
-function generateNonce(): string {
-  const bytes = new Uint8Array(16);
-  globalThis.crypto.getRandomValues(bytes);
-  let binary = "";
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary);
-}
 
 export async function middleware(request: NextRequest) {
   const env = getPublicEnv();
   const pathname = request.nextUrl.pathname;
-  const nonce = generateNonce();
+  const nonce = generateCspNonce();
+  const isProd = process.env.NODE_ENV === "production";
   const hostHeader = request.headers.get("host")?.toLowerCase() ?? "";
+  const forwardedProto = request.headers.get("x-forwarded-proto");
   const isLocalhost =
     hostHeader.startsWith("localhost") || hostHeader.startsWith("127.0.0.1");
+  const isHttps =
+    request.nextUrl.protocol === "https:" || forwardedProto === "https";
+
   const cspHeader = buildCspHeader({
     nonce,
     supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
     sentryDsn: env.NEXT_PUBLIC_SENTRY_DSN,
-    isDev: process.env.NODE_ENV !== "production",
-    upgradeInsecure: process.env.NODE_ENV === "production" && !isLocalhost,
+    isDev: !isProd,
+    upgradeInsecure: isProd && isHttps && !isLocalhost,
   });
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", cspHeader);
 
-  const finalize = (res: NextResponse): NextResponse => {
-    applySecurityHeaders(res, cspHeader);
-    return res;
-  };
+  const finalize = (res: NextResponse): NextResponse =>
+    applySecurityHeaders(res, {
+      nonce,
+      isProd,
+      isHttps: isHttps && !isLocalhost,
+      supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
+      sentryDsn: env.NEXT_PUBLIC_SENTRY_DSN,
+    });
 
   const hostDecision = resolveHostRouting({
     host: request.headers.get("host"),
@@ -56,33 +59,32 @@ export async function middleware(request: NextRequest) {
 
   const effectivePathname = hostDecision.pathname ?? pathname;
 
-  let response = NextResponse.next({
-    request: {
-      headers: requestHeaders,
-    },
-  });
+  const createResponseWithHeaders = () =>
+    hostDecision.kind === "rewrite" && hostDecision.pathname
+      ? NextResponse.rewrite(
+          (() => {
+            const u = request.nextUrl.clone();
+            u.pathname = hostDecision.pathname!;
+            return u;
+          })(),
+          { request: { headers: requestHeaders } }
+        )
+      : NextResponse.next({ request: { headers: requestHeaders } });
 
-  if (hostDecision.kind === "rewrite" && hostDecision.pathname) {
-    const rewriteUrl = request.nextUrl.clone();
-    rewriteUrl.pathname = hostDecision.pathname;
-    response = NextResponse.rewrite(rewriteUrl, {
-      request: {
-        headers: requestHeaders,
-      },
-    });
+  let response = createResponseWithHeaders();
+
+  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return finalize(response);
   }
 
-  // Only perform remote Supabase auth checks on routes that actually require them.
-  // Public routes and RSC prefetches return immediately without a network round-trip.
-  const requiresAuthCheck =
-    isCandidateProtectedPath(effectivePathname) ||
-    isAdminProtectedPath(effectivePathname);
+  const needsCandidateAuth = isCandidateProtectedPath(effectivePathname);
+  const needsAdminAuth = isAdminProtectedPath(effectivePathname);
+  const hasSupabaseCookies = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-"));
 
-  if (
-    !requiresAuthCheck ||
-    !env.NEXT_PUBLIC_SUPABASE_URL ||
-    !env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ) {
+  // Skip remote Supabase auth checks on public routes with no session cookie.
+  if (!needsCandidateAuth && !needsAdminAuth && !hasSupabaseCookies) {
     return finalize(response);
   }
 
@@ -98,19 +100,7 @@ export async function middleware(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           );
-          response =
-            hostDecision.kind === "rewrite" && hostDecision.pathname
-              ? NextResponse.rewrite(
-                  (() => {
-                    const u = request.nextUrl.clone();
-                    u.pathname = hostDecision.pathname!;
-                    return u;
-                  })(),
-                  { request: { headers: requestHeaders } }
-                )
-              : NextResponse.next({
-                  request: { headers: requestHeaders },
-                });
+          response = createResponseWithHeaders();
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options)
           );
@@ -123,7 +113,7 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (isCandidateProtectedPath(effectivePathname)) {
+  if (needsCandidateAuth) {
     if (!user) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/login";
@@ -137,18 +127,21 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  if (isAdminProtectedPath(effectivePathname)) {
+  if (needsAdminAuth) {
     if (!user) {
       const adminLoginUrl = request.nextUrl.clone();
       adminLoginUrl.pathname = "/admin/login";
       return finalize(NextResponse.redirect(adminLoginUrl));
     }
 
-    const { data: staffRow } = await supabase
-      .from("staff")
-      .select("role, is_active")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const [{ data: staffRow }, { data: aal }] = await Promise.all([
+      supabase
+        .from("staff")
+        .select("role, is_active")
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+    ]);
 
     if (!staffRow || !staffRow.is_active) {
       const adminLoginUrl = request.nextUrl.clone();
@@ -157,14 +150,13 @@ export async function middleware(request: NextRequest) {
       return finalize(NextResponse.redirect(adminLoginUrl));
     }
 
-    if (staffRow.role === "admin" || staffRow.role === "super_admin") {
-      const { data: aal } =
-        await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (aal?.currentLevel !== "aal2") {
-        const mfaUrl = request.nextUrl.clone();
-        mfaUrl.pathname = "/admin/2fa";
-        return finalize(NextResponse.redirect(mfaUrl));
-      }
+    if (
+      (staffRow.role === "admin" || staffRow.role === "super_admin") &&
+      aal?.currentLevel !== "aal2"
+    ) {
+      const mfaUrl = request.nextUrl.clone();
+      mfaUrl.pathname = "/admin/2fa";
+      return finalize(NextResponse.redirect(mfaUrl));
     }
   }
 
@@ -173,6 +165,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

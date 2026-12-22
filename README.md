@@ -1,111 +1,80 @@
-# 3J Infotech Solutions — Careers Website & Job Portal
+# 3J Infotech Solutions — Job Portal, Admin CRM & Installable PWA
 
-Production job portal and installable Progressive Web App (PWA) for **3J Infotech Solutions** (`jobs.3jinfotechsolutions.com`).
+Production-grade Careers Portal (`jobs.3jinfotechsolutions.com`), Internal Talent CRM (`crm.3jinfotechsolutions.com`), and installable Progressive Web App built with **Next.js 15 App Router**, **TypeScript (strict)**, **Tailwind CSS v4**, **Supabase (Postgres, Auth, Storage, Realtime)**, **Serwist**, and **Zod**.
 
-> **Note:** The Admin CRM (`crm.3jinfotechsolutions.com`) is built on the separate `crm` branch and shares the same Supabase database schema and RLS policies. Never add Staff/Admin/CRM links to the public website.
+## Architecture & Subdomain Routing
 
-## Tech Stack
+A single Next.js 15 codebase serves both domains with strict host-based routing in [src/middleware.ts](src/middleware.ts) (`resolveHostRouting`):
 
-- **Framework:** Next.js 15 (App Router, TypeScript strict mode)
-- **Styling:** Tailwind CSS v4 + shadcn/ui primitives (zero-network system font stack, Light & Dark modes)
-- **Backend / Database:** Supabase (PostgreSQL, Auth, private Storage bucket `resumes`, RLS)
-- **Forms & Validation:** React Hook Form + Zod + `libphonenumber-js`
-- **Email:** Nodemailer (SMTP) or optional PHP mailer webhook (`MAIL_WEBHOOK_URL`)
-- **Bot Protection:** Cloudflare Turnstile
-- **Rate Limiting:** Upstash Redis REST API (in-memory fallback in local dev)
-- **PWA:** Serwist (`@serwist/next`) + Web App Manifest + offline fallback
-- **Testing:** Vitest (unit + RLS integration) + Playwright (E2E)
-- **Package Manager:** `npm` (committed `package-lock.json`)
+- **Public Website (`jobs.3jinfotechsolutions.com`)**:
+  - Careers home (`/`), searchable & paginated openings (`/jobs`), SSR job detail pages with sanitized JD HTML and schema.org `JobPosting` JSON-LD (`/jobs/[slug]`).
+  - Guest & candidate application flow (`/jobs/[slug]/apply`) with logged-in profile/resume autofill, signed-URL upload + server-side magic-byte inspection, `localStorage` draft autosave, Cloudflare Turnstile, Upstash/memory rate limiting, and Nodemailer / webhook confirmation emails.
+  - Candidate authentication & self-service (`/login`, `/signup`, `/verify`, `/forgot-password`, `/reset-password`, `/account`, `/my-applications`) with post-verification guest application linking and DPDP Act 2023 export & permanent account/resume deletion.
+  - Installable PWA (`src/app/manifest.ts`, Serwist `src/app/sw.ts`, `/offline`, `InstallButton`, `IOSInstallModal`) with strict network-only exclusions for `/admin`, `/account`, `/my-applications`, `/auth`, `/api`, `/jobs/*/apply`, and signed URLs.
+  - Direct `/admin*` access on the public host returns `404`.
 
-## Local Development Setup
+- **Internal Admin CRM (`crm.3jinfotechsolutions.com`)**:
+  - Root rewrites internally to `/admin`.
+  - Dashboard KPIs, SVG trend charts, and Kanban pipeline board (`/admin`), Jobs CRUD with `RichTextEditor` & instant `revalidateTag`/`revalidatePath` public updates (`/admin/jobs`), Applicants workspace + detail drawer + 60-second signed resume downloads + formula-safe CSV export (`/admin/applicants`), Domains (`/admin/domains`), Admin-only Staff & Roles (`/admin/staff`), Admin-only Audit Log (`/admin/audit`), and Staff Profile & TOTP 2FA Management (`/admin/profile`).
+  - Changes in CRM immediately invalidate public job caches (`/`, `/jobs`, `/jobs/[slug]`, `/jobs/[slug]/apply`), while submitted candidate applications invalidate CRM views and trigger Supabase Realtime refreshes.
 
-### 1. Prerequisites
+## Prerequisites
 
-- Node.js 20+ and `npm`
-- A **development** Supabase project (separate from staging and production)
+- Node.js 22+ and `npm`
+- Supabase project (Postgres 15+, Auth with TOTP MFA enabled, Storage, Realtime)
+- Cloudflare Turnstile keys & Upstash Redis REST credentials for production
+- Nodemailer SMTP credentials (`SMTP_*`) or PHP mailer webhook (`MAIL_WEBHOOK_URL`)
 
-### 2. Install Dependencies
+## Local Setup
 
-```bash
-npm ci
-```
+1. Install dependencies:
 
-### 3. Configure Environment Variables
+   ```bash
+   npm install
+   ```
 
-Copy `.env.example` to `.env.local` and fill in your development keys:
+2. Configure environment variables:
 
-```bash
-cp .env.example .env.local
-```
+   ```bash
+   cp .env.example .env.local
+   ```
 
-Never commit `.env.local` or place real secrets in `.env.example`.
+   Never commit `.env.local` or expose `SUPABASE_SERVICE_ROLE_KEY` with `NEXT_PUBLIC_`.
 
-Key variables:
+3. Apply database migrations & baseline seed:
 
-- `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_SITE_HOST`, `NEXT_PUBLIC_CRM_HOST`
-- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY` _(server-only, never expose to client)_
-- `SUPABASE_DB_URL` _(local migrations, seed scripts, and RLS tests only)_
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` _(or `MAIL_WEBHOOK_URL` + `MAIL_WEBHOOK_SECRET`)_
-- `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`
-- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
-- `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN` _(optional)_
-- `REJECTED_RETENTION_MONTHS`, `CRON_SECRET`, `REVALIDATE_SECRET`
+   ```bash
+   npm run db:setup
+   ```
 
-### 4. Database Migrations & Seed Data
+   Migrations in `supabase/migrations/`:
+   - `202612210001_initial_schema.sql`: Core tables, full-text `search_vector`, immutable `audit_log` trigger, Realtime publication.
+   - `202612210002_rls_and_helpers.sql`: Default-deny RLS on all tables, `is_staff()`, `staff_role()`.
+   - `202612210003_storage_resumes.sql`: Private `resumes` bucket (`5 MB`, PDF/DOC/DOCX) + storage RLS policies.
+   - `202612210004_performance_and_security_hardening.sql`: Sorted CRM indexes and `get_application_counts_by_job()` RPC.
 
-```bash
-# Apply schema, RLS policies, and private resumes bucket
-npm run db:migrate
+4. Bootstrap the initial `super_admin`:
+   Create the user in Supabase Auth and insert `(user_id, role = 'super_admin', is_active = true)` in `public.staff`. On first login to `/admin`, complete TOTP enrollment at `/admin/2fa`.
 
-# Seed domains and base sample jobs
-npm run db:seed
+5. Start development server:
 
-# Seed development-only mock job listings (prefixed with 'mock-')
-npm run db:seed:mock
+   ```bash
+   npm run dev
+   ```
 
-# Remove development-only mock job listings before staging/production
-npm run db:unseed:mock
-```
+## Scripts & Verification
 
-> Both `db:seed:mock` and `db:unseed:mock` refuse to run when `NODE_ENV=production`.
+- `npm run format:check` — Prettier formatting check
+- `npm run lint` — ESLint checks
+- `npm run typecheck` — Strict TypeScript check (`tsc --noEmit`)
+- `npm test` — Vitest unit & component suite
+- `npm run test:rls` — Live Supabase RLS integration tests (`SUPABASE_DB_URL` / `.env.local` required)
+- `npm run test:e2e` — Playwright Chromium E2E tests (`npx playwright install chromium` first)
+- `npm run build` — Production build (including Serwist service worker generation)
 
-### 5. Run the App
+## Vercel Production Deployment
 
-```bash
-# Development server
-npm run dev
-
-# Production build & start (required to test Serwist service worker)
-npm run build
-npm run start
-```
-
-## Available Scripts & Tests
-
-```bash
-npm run lint           # ESLint checks
-npm run typecheck      # TypeScript strict check (tsc --noEmit)
-npm test               # Vitest unit & component tests
-npm run test:rls       # Live Supabase RLS integration tests
-npm run test:e2e       # Playwright E2E suite (guest apply, autofill, PWA, headers/a11y)
-npm run build          # Next.js production build + Serwist service worker bundle
-```
-
-## PWA & Offline Caching Rules
-
-The service worker (`src/app/sw.ts`, rules in `src/lib/pwa/cache-rules.ts`) enforces strict caching boundaries:
-
-- **Cached:** static build assets, icons/screenshots, manifest, `/offline`, and public job pages (`/`, `/jobs`, `/jobs/[slug]`).
-- **Never cached (`NetworkOnly`):** `/admin/*`, `/account/*`, `/my-applications/*`, `/auth/*`, `/api/*`, `/jobs/*/apply`, and Supabase signed URLs (`storage/v1/object/sign/...`).
-- Runtime caches are cleared automatically on candidate sign-out (`SignOutButton`).
-
-## Deployment (Vercel + Supabase)
-
-1. Create separate Supabase and Vercel projects for **staging** and **production**.
-2. Run `npm run db:migrate` against the target Supabase project. Do **not** run `db:seed:mock`.
-3. Add all production environment variables in Vercel (replace Turnstile test keys `1x000...` with real site/secret keys, configure SMTP or webhook, Upstash Redis, and Sentry).
-4. Point `jobs.3jinfotechsolutions.com` to the Vercel deployment and ensure HTTPS is enforced.
-5. Verify security headers, PWA installation, and Lighthouse mobile scores after deploy.
-
-See [docs/LAUNCH-RUNBOOK.md](docs/LAUNCH-RUNBOOK.md) for the full launch checklist, backup/restore process, and incident runbook.
+1. Connect `main` in Vercel and attach both custom domains (`jobs.3jinfotechsolutions.com` and `crm.3jinfotechsolutions.com`).
+2. Configure production environment variables from `.env.example` (separate keys from dev/staging).
+3. Schedule daily execution of `POST https://crm.3jinfotechsolutions.com/api/cron/retention` (`Authorization: Bearer <CRON_SECRET>`).
+4. Review [docs/PRODUCTION-RUNBOOK.md](docs/PRODUCTION-RUNBOOK.md) and [docs/LAUNCH-RUNBOOK.md](docs/LAUNCH-RUNBOOK.md) before production cutover.

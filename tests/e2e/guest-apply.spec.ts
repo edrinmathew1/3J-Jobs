@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 dotenv.config({ path: path.resolve(process.cwd(), ".env.local") });
 
-const JOB_SLUG = "mock-senior-react-nextjs-developer";
+const JOB_SLUG = "senior-full-stack-engineer-nextjs";
 const VALID_PDF_BYTES = Buffer.from(
   "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n"
 );
