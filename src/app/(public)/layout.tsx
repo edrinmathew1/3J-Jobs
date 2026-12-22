@@ -12,7 +12,7 @@ export default function PublicLayout({
 
       <main className="flex-1">{children}</main>
 
-      <footer className="border-border bg-muted/40 border-t py-10">
+      <footer className="border-border bg-card border-t py-10">
         <div className="text-muted-foreground mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 text-sm sm:flex-row sm:items-center sm:px-6">
           <div>
             <p className="text-brand-navy font-semibold">

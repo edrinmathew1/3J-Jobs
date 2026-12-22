@@ -205,7 +205,7 @@ export async function signUpAction(input: unknown): Promise<AuthActionResult> {
   const env = getPublicEnv();
   const normalizedPhone = normalizePhoneNumber(phone);
   const consentAt = new Date().toISOString();
-  const callbackUrl = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/auth/callback?next=/account`;
+  const callbackUrl = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/auth/callback?verified=1&next=/`;
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signUp({
@@ -387,7 +387,7 @@ export async function resendVerificationAction(
     type: "signup",
     email,
     options: {
-      emailRedirectTo: `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/auth/callback?next=/account`,
+      emailRedirectTo: `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/auth/callback?verified=1&next=/`,
     },
   });
 

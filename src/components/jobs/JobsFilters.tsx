@@ -23,7 +23,7 @@ export function JobsFilters({ filters, domains }: JobsFiltersProps) {
     <form
       method="GET"
       action="/jobs"
-      className="border-border bg-card rounded-xl border p-4 shadow-xs sm:p-5"
+      className="border-border bg-card rounded-xl border p-3.5 shadow-xs sm:p-4"
       aria-label="Filter open jobs"
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -170,7 +170,7 @@ export function JobsFilters({ filters, domains }: JobsFiltersProps) {
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Button type="submit">Apply Filters</Button>
           {hasActiveFilters && (

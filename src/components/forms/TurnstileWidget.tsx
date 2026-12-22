@@ -86,7 +86,7 @@ export function TurnstileWidget({ siteKey, onToken }: TurnstileWidgetProps) {
 
   if (!isRealKey) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-blue-200/70 bg-white/60 px-3 py-2 text-xs text-slate-600">
+      <div className="border-border bg-card text-muted-foreground flex items-center gap-2 rounded-lg border px-3 py-2 text-xs">
         <ShieldCheck className="text-primary h-4 w-4" aria-hidden="true" />
         <span>Cloudflare Turnstile protection active (dev test mode)</span>
       </div>

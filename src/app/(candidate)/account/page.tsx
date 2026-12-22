@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { CandidateProfileForm } from "@/components/forms/CandidateProfileForm";
 import {
+  ensureCandidateProfile,
   linkGuestApplicationsForVerifiedUser,
   requireVerifiedCandidate,
 } from "@/lib/auth/session";
@@ -15,15 +16,41 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function CandidateAccountPage() {
-  const { supabase, user } = await requireVerifiedCandidate("/account");
+  const { supabase, user } = await requireVerifiedCandidate("/account", {
+    ensureProfileAndLink: false,
+  });
 
-  const [{ data: profile }, domains, linkedGuestCount] = await Promise.all([
-    supabase.from("profiles").select("*").eq("id", user.id).single(),
+  const [{ data: initialProfile }, domains] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select(
+        "id, full_name, phone, email, domain_id, expected_salary, salary_currency, salary_period, experience_years, qualification, resume_path, resume_updated_at, consent_at, created_at, updated_at"
+      )
+      .eq("id", user.id)
+      .maybeSingle(),
     getActiveDomainsWithCounts(),
-    user.email
-      ? linkGuestApplicationsForVerifiedUser(user.id, user.email)
-      : Promise.resolve(0),
   ]);
+
+  let profile = initialProfile;
+  let linkedGuestCount = 0;
+
+  if (!profile) {
+    await ensureCandidateProfile(user);
+    const [{ data: createdProfile }, linked] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select(
+          "id, full_name, phone, email, domain_id, expected_salary, salary_currency, salary_period, experience_years, qualification, resume_path, resume_updated_at, consent_at, created_at, updated_at"
+        )
+        .eq("id", user.id)
+        .single(),
+      user.email
+        ? linkGuestApplicationsForVerifiedUser(user.id, user.email)
+        : Promise.resolve(0),
+    ]);
+    profile = createdProfile;
+    linkedGuestCount = linked;
+  }
 
   if (!profile) {
     throw new Error("Unable to load candidate profile.");
