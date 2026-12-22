@@ -48,3 +48,8 @@ next-env.d.ts
 # Supabase local temp
 /supabase/.branches
 /supabase/.temp
+
+# Generated service worker build artifacts
+/public/sw.js
+/public/sw.js.map
+/public/swe-worker-*.js

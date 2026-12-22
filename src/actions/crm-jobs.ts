@@ -25,6 +25,7 @@ function revalidatePublicJobCaches(slug?: string): void {
   if (slug) {
     revalidateTag(`job:${slug}`);
     revalidatePath(`/jobs/${slug}`);
+    revalidatePath(`/jobs/${slug}/apply`);
   }
   revalidatePath("/");
   revalidatePath("/jobs");

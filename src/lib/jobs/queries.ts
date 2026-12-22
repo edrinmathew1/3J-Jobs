@@ -73,7 +73,7 @@ export interface JobListResult {
 const JOB_SUMMARY_COLUMNS =
   "id, title, slug, location, work_mode, job_type, experience_min, experience_max, salary_min, salary_max, salary_currency, salary_period, show_salary, openings, closing_date, published_at, created_at, domain:domains(id, name, slug)";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 12;
 
 export function parseJobFilters(
   raw: Record<string, string | string[] | undefined>

@@ -558,7 +558,7 @@ export function CandidateProfileForm({
                   onChange={(e) => setDeleteText(e.target.value)}
                   placeholder="Type DELETE"
                   aria-label="Type DELETE to confirm account deletion"
-                  className="border-destructive/40 h-10 rounded-md border bg-white px-3 text-sm"
+                  className="border-destructive/40 bg-background h-10 rounded-md border px-3 text-sm"
                 />
                 <Button type="submit" variant="destructive" disabled={deleting}>
                   {deleting ? "Deleting..." : "Confirm Permanent Deletion"}

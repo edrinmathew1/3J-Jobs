@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { AuthProvider } from "@/components/auth/AuthProvider";
+import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -37,10 +39,8 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Reading the middleware-injected nonce opts routes into dynamic SSR so Next.js
-  // automatically attaches the matching per-request nonce to hydrated script tags.
   const hdrs = await headers();
-  void hdrs.get("x-nonce");
+  const nonce = hdrs.get("x-nonce") ?? undefined;
 
   return (
     <html
@@ -49,7 +49,9 @@ export default async function RootLayout({
       className={`${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
     >
       <body className="bg-background text-foreground min-h-screen font-sans antialiased">
-        {children}
+        <ThemeProvider nonce={nonce}>
+          <AuthProvider>{children}</AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

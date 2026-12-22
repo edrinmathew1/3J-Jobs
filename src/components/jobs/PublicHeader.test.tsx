@@ -1,6 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PublicHeader } from "./PublicHeader";
+
+vi.mock("@/actions/auth", () => ({
+  signOutAction: vi.fn(),
+}));
 
 describe("PublicHeader", () => {
   it("renders candidate navigation without exposing a Staff CRM button", () => {

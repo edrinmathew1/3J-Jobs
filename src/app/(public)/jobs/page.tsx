@@ -38,7 +38,7 @@ function buildPageHref(filters: JobListFilters, page: number): string {
 function JobsGridFallback() {
   return (
     <div
-      className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+      className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
       aria-busy="true"
     >
       {Array.from({ length: 6 }).map((_, idx) => (
@@ -71,12 +71,12 @@ async function JobsListResults({ filters }: { filters: JobListFilters }) {
 
   return (
     <>
-      <p className="text-muted-foreground mt-4 text-sm">
+      <p className="text-muted-foreground mt-3 text-sm">
         {result.total} {result.total === 1 ? "opening" : "openings"} matching
         your criteria.
       </p>
 
-      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {result.jobs.map((job) => (
           <JobCard key={job.id} job={job} />
         ))}
@@ -85,7 +85,7 @@ async function JobsListResults({ filters }: { filters: JobListFilters }) {
       {result.totalPages > 1 && (
         <nav
           aria-label="Jobs pagination"
-          className="border-border mt-10 flex items-center justify-between border-t pt-6"
+          className="border-border mt-7 flex items-center justify-between border-t pt-5"
         >
           <p className="text-muted-foreground text-sm">
             Page {result.page} of {result.totalPages}
@@ -135,8 +135,8 @@ export default async function JobsPage({
   const domains = await getActiveDomainsWithCounts();
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="mb-6">
+    <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-8">
+      <div className="mb-4">
         <h1 className="text-brand-navy text-3xl font-bold tracking-tight">
           Open Positions
         </h1>

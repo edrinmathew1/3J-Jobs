@@ -91,6 +91,35 @@ async function main() {
         throw err;
       }
     }
+
+    if (mode === "seed:mock" || mode === "unseed:mock") {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error(
+          "Refusing to run mock job seed/unseed when NODE_ENV=production."
+        );
+      }
+
+      const fileName =
+        mode === "seed:mock"
+          ? "supabase/mock-jobs.sql"
+          : "supabase/unseed-mock-jobs.sql";
+      const sqlPath = path.resolve(process.cwd(), fileName);
+      const sql = fs.readFileSync(sqlPath, "utf8");
+      console.log(`Running ${fileName}...`);
+      await client.query("BEGIN");
+      try {
+        await client.query(sql);
+        await client.query("COMMIT");
+        console.log(
+          mode === "seed:mock"
+            ? "Mock job listings seeded."
+            : "Mock job listings removed."
+        );
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      }
+    }
   } finally {
     await client.end();
   }

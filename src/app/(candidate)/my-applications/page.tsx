@@ -39,7 +39,10 @@ const STATUS_VARIANT: Record<
 };
 
 export default async function MyApplicationsPage() {
-  const { supabase, user } = await requireVerifiedCandidate("/my-applications");
+  const { supabase, user } = await requireVerifiedCandidate(
+    "/my-applications",
+    { ensureProfileAndLink: false }
+  );
 
   const { data: applications } = await supabase
     .from("applications")

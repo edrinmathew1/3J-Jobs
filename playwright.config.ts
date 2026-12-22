@@ -5,9 +5,10 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  fullyParallel: true,
+  fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
+  workers: 1,
   reporter: "list",
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
@@ -15,7 +16,7 @@ export default defineConfig({
         command: `npx next start -p ${port}`,
         url: `${baseURL}/api/health`,
         reuseExistingServer: false,
-        timeout: 60000,
+        timeout: 120_000,
       },
   use: {
     baseURL,
