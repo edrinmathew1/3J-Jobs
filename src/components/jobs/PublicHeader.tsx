@@ -3,6 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Briefcase, Menu, X } from "lucide-react";
+import { AccountMenu } from "@/components/auth/AccountMenu";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { InstallButton } from "@/components/pwa/InstallButton";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Button } from "@/components/ui/button";
 
 const NAV_LINKS = [
@@ -12,10 +16,11 @@ const NAV_LINKS = [
 ];
 
 export function PublicHeader() {
+  const { isSignedIn } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <header className="border-border sticky top-0 z-40 border-b bg-white/95 backdrop-blur">
+    <header className="border-border bg-card/95 sticky top-0 z-40 border-b backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link
           href="/"
@@ -43,56 +48,74 @@ export function PublicHeader() {
               {item.label}
             </Link>
           ))}
-          <Link href="/login">
-            <Button variant="outline" size="sm">
-              Sign In
-            </Button>
-          </Link>
+          {!isSignedIn && (
+            <Link href="/login">
+              <Button variant="outline" size="sm">
+                Sign In
+              </Button>
+            </Link>
+          )}
           <Link href="/jobs">
             <Button size="sm">Find Jobs</Button>
           </Link>
+          <InstallButton variant="header" />
+          <ThemeToggle />
+          <AccountMenu />
         </nav>
 
-        <button
-          type="button"
-          className="border-border text-foreground inline-flex h-11 w-11 items-center justify-center rounded-md border md:hidden"
-          aria-label={mobileOpen ? "Close menu" : "Open menu"}
-          aria-expanded={mobileOpen}
-          onClick={() => setMobileOpen((prev) => !prev)}
-        >
-          {mobileOpen ? (
-            <X className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          )}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggle />
+          <AccountMenu />
+          <button
+            type="button"
+            className="border-border text-foreground inline-flex h-11 w-11 items-center justify-center rounded-md border"
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen((prev) => !prev)}
+          >
+            {mobileOpen ? (
+              <X className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </div>
 
       {mobileOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="border-border border-t bg-white px-4 py-4 md:hidden"
+          className="border-border bg-card border-t px-4 py-4 md:hidden"
         >
           <div className="flex flex-col gap-2">
             {NAV_LINKS.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className="text-foreground hover:bg-secondary hover:text-primary rounded-md px-3 py-2.5 text-sm font-medium"
+                className="text-foreground hover:bg-secondary hover:text-primary flex min-h-11 items-center rounded-md px-3 text-sm font-medium"
                 onClick={() => setMobileOpen(false)}
               >
                 {item.label}
               </Link>
             ))}
             <div className="border-border mt-2 flex flex-col gap-2 border-t pt-3">
-              <Link href="/login" onClick={() => setMobileOpen(false)}>
+              {!isSignedIn && (
+                <Link href="/login" onClick={() => setMobileOpen(false)}>
+                  <Button variant="outline" className="w-full">
+                    Candidate Sign In
+                  </Button>
+                </Link>
+              )}
+              <Link href="/jobs" onClick={() => setMobileOpen(false)}>
                 <Button variant="outline" className="w-full">
-                  Candidate Sign In
+                  Browse Open Jobs
                 </Button>
               </Link>
-              <Link href="/jobs" onClick={() => setMobileOpen(false)}>
-                <Button className="w-full">Browse Open Jobs</Button>
-              </Link>
+              <InstallButton
+                variant="mobile"
+                buttonVariant="default"
+                className="w-full"
+              />
             </div>
           </div>
         </nav>

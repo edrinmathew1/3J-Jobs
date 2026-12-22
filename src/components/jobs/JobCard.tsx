@@ -28,7 +28,7 @@ export function JobCard({ job }: { job: PublicJobSummary }) {
 
   return (
     <Card className="flex h-full flex-col transition-shadow hover:shadow-md">
-      <CardHeader className="pb-3">
+      <CardHeader className="p-4 pb-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           {job.domain ? (
             <Badge variant="secondary" className="text-primary">
@@ -39,7 +39,7 @@ export function JobCard({ job }: { job: PublicJobSummary }) {
           )}
           <Badge variant="outline">{formatWorkMode(job.work_mode)}</Badge>
         </div>
-        <CardTitle className="text-brand-navy mt-2 text-lg leading-snug">
+        <CardTitle className="text-brand-navy mt-1.5 text-base leading-snug sm:text-lg">
           <Link
             href={`/jobs/${job.slug}`}
             className="hover:text-primary focus-visible:underline focus-visible:outline-none"
@@ -49,8 +49,8 @@ export function JobCard({ job }: { job: PublicJobSummary }) {
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="text-muted-foreground flex-1 space-y-2.5 text-sm">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <CardContent className="text-muted-foreground flex-1 space-y-1.5 px-4 pt-0 pb-3 text-sm">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="inline-flex items-center gap-1.5">
             <MapPin
               className="text-primary h-4 w-4 shrink-0"
@@ -78,10 +78,10 @@ export function JobCard({ job }: { job: PublicJobSummary }) {
         </p>
       </CardContent>
 
-      <CardFooter className="border-border/60 border-t pt-4">
+      <CardFooter className="border-border/60 border-t px-4 py-2">
         <Link
           href={`/jobs/${job.slug}`}
-          className="text-primary inline-flex w-full items-center justify-between text-sm font-semibold hover:underline"
+          className="text-primary inline-flex min-h-11 w-full items-center justify-between text-sm font-semibold hover:underline"
         >
           <span>View Job & Apply</span>
           <ArrowRight className="h-4 w-4" aria-hidden="true" />

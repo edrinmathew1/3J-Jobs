@@ -6,11 +6,42 @@ import {
   isCandidateProtectedPath,
   resolveHostRouting,
 } from "@/lib/auth/middleware-logic";
+import { applySecurityHeaders, buildCspHeader } from "@/lib/security/headers";
 import type { Database } from "@/lib/supabase/database.types";
+
+function generateNonce(): string {
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary);
+}
 
 export async function middleware(request: NextRequest) {
   const env = getPublicEnv();
   const pathname = request.nextUrl.pathname;
+  const nonce = generateNonce();
+  const hostHeader = request.headers.get("host")?.toLowerCase() ?? "";
+  const isLocalhost =
+    hostHeader.startsWith("localhost") || hostHeader.startsWith("127.0.0.1");
+  const cspHeader = buildCspHeader({
+    nonce,
+    supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL,
+    sentryDsn: env.NEXT_PUBLIC_SENTRY_DSN,
+    isDev: process.env.NODE_ENV !== "production",
+    upgradeInsecure: process.env.NODE_ENV === "production" && !isLocalhost,
+  });
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", cspHeader);
+
+  const finalize = (res: NextResponse): NextResponse => {
+    applySecurityHeaders(res, cspHeader);
+    return res;
+  };
 
   const hostDecision = resolveHostRouting({
     host: request.headers.get("host"),
@@ -20,14 +51,14 @@ export async function middleware(request: NextRequest) {
   });
 
   if (hostDecision.kind === "not_found") {
-    return new NextResponse("Not Found", { status: 404 });
+    return finalize(new NextResponse("Not Found", { status: 404 }));
   }
 
   const effectivePathname = hostDecision.pathname ?? pathname;
 
   let response = NextResponse.next({
     request: {
-      headers: request.headers,
+      headers: requestHeaders,
     },
   });
 
@@ -36,13 +67,23 @@ export async function middleware(request: NextRequest) {
     rewriteUrl.pathname = hostDecision.pathname;
     response = NextResponse.rewrite(rewriteUrl, {
       request: {
-        headers: request.headers,
+        headers: requestHeaders,
       },
     });
   }
 
-  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    return response;
+  // Only perform remote Supabase auth checks on routes that actually require them.
+  // Public routes and RSC prefetches return immediately without a network round-trip.
+  const requiresAuthCheck =
+    isCandidateProtectedPath(effectivePathname) ||
+    isAdminProtectedPath(effectivePathname);
+
+  if (
+    !requiresAuthCheck ||
+    !env.NEXT_PUBLIC_SUPABASE_URL ||
+    !env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ) {
+    return finalize(response);
   }
 
   const supabase = createServerClient<Database>(
@@ -65,10 +106,10 @@ export async function middleware(request: NextRequest) {
                     u.pathname = hostDecision.pathname!;
                     return u;
                   })(),
-                  { request: { headers: request.headers } }
+                  { request: { headers: requestHeaders } }
                 )
               : NextResponse.next({
-                  request: { headers: request.headers },
+                  request: { headers: requestHeaders },
                 });
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options)
@@ -87,12 +128,12 @@ export async function middleware(request: NextRequest) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/login";
       loginUrl.searchParams.set("next", effectivePathname);
-      return NextResponse.redirect(loginUrl);
+      return finalize(NextResponse.redirect(loginUrl));
     }
     if (!user.email_confirmed_at) {
       const verifyUrl = request.nextUrl.clone();
       verifyUrl.pathname = "/verify";
-      return NextResponse.redirect(verifyUrl);
+      return finalize(NextResponse.redirect(verifyUrl));
     }
   }
 
@@ -100,7 +141,7 @@ export async function middleware(request: NextRequest) {
     if (!user) {
       const adminLoginUrl = request.nextUrl.clone();
       adminLoginUrl.pathname = "/admin/login";
-      return NextResponse.redirect(adminLoginUrl);
+      return finalize(NextResponse.redirect(adminLoginUrl));
     }
 
     const { data: staffRow } = await supabase
@@ -113,7 +154,7 @@ export async function middleware(request: NextRequest) {
       const adminLoginUrl = request.nextUrl.clone();
       adminLoginUrl.pathname = "/admin/login";
       adminLoginUrl.searchParams.set("error", "unauthorized");
-      return NextResponse.redirect(adminLoginUrl);
+      return finalize(NextResponse.redirect(adminLoginUrl));
     }
 
     if (staffRow.role === "admin" || staffRow.role === "super_admin") {
@@ -122,12 +163,12 @@ export async function middleware(request: NextRequest) {
       if (aal?.currentLevel !== "aal2") {
         const mfaUrl = request.nextUrl.clone();
         mfaUrl.pathname = "/admin/2fa";
-        return NextResponse.redirect(mfaUrl);
+        return finalize(NextResponse.redirect(mfaUrl));
       }
     }
   }
 
-  return response;
+  return finalize(response);
 }
 
 export const config = {

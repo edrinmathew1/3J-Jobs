@@ -98,7 +98,10 @@ export async function ensureCandidateProfile(user: User): Promise<void> {
 }
 
 /** Require an authenticated, email-verified candidate session for Server Components & Actions. */
-export async function requireVerifiedCandidate(redirectPath = "/account") {
+export async function requireVerifiedCandidate(
+  redirectPath = "/account",
+  options: { ensureProfileAndLink?: boolean } = {}
+) {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
@@ -113,9 +116,11 @@ export async function requireVerifiedCandidate(redirectPath = "/account") {
     redirect("/verify");
   }
 
-  await ensureCandidateProfile(user);
-  if (user.email) {
-    await linkGuestApplicationsForVerifiedUser(user.id, user.email);
+  if (options.ensureProfileAndLink !== false) {
+    await ensureCandidateProfile(user);
+    if (user.email) {
+      await linkGuestApplicationsForVerifiedUser(user.id, user.email);
+    }
   }
 
   return { supabase, user };

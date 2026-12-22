@@ -21,12 +21,7 @@ export async function verifyTurnstileToken(params: {
   const env = getServerEnv();
   const secret = env.TURNSTILE_SECRET_KEY;
 
-  if (
-    !secret ||
-    (process.env.NODE_ENV !== "production" &&
-      secret === CLOUDFLARE_TEST_SECRET &&
-      !params.token)
-  ) {
+  if (!secret || (secret === CLOUDFLARE_TEST_SECRET && !params.token)) {
     if (
       process.env.NODE_ENV === "production" &&
       params.required !== false &&

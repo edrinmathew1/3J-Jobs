@@ -32,7 +32,7 @@ export default async function HomePage() {
   return (
     <div>
       {/* Hero with search bar */}
-      <section className="border-border from-brand-ice to-background border-b bg-gradient-to-b px-4 py-12 sm:px-6 lg:py-20">
+      <section className="px-4 py-12 sm:px-6 lg:py-20">
         <div className="mx-auto max-w-4xl text-center">
           <Badge variant="secondary" className="text-primary mb-4 px-3 py-1">
             3J Infotech Solutions • Careers Portal
@@ -50,7 +50,7 @@ export default async function HomePage() {
           <form
             method="GET"
             action="/jobs"
-            className="border-border mx-auto mt-8 flex max-w-2xl flex-col gap-3 rounded-xl border bg-white p-2 shadow-sm sm:flex-row"
+            className="border-border bg-card mx-auto mt-8 flex max-w-2xl flex-col gap-3 rounded-xl border p-2 shadow-sm sm:flex-row"
             role="search"
             aria-label="Search open jobs"
           >
@@ -77,11 +77,6 @@ export default async function HomePage() {
               <Button variant="outline" size="sm">
                 View All Open Roles
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </Link>
-            <Link href="/account">
-              <Button variant="ghost" size="sm">
-                Candidate Profile & Autofill
               </Button>
             </Link>
           </div>
@@ -183,7 +178,7 @@ export default async function HomePage() {
       </section>
 
       {/* Value props */}
-      <section className="border-border bg-muted/30 border-t px-4 py-12 sm:px-6">
+      <section className="px-4 py-12 sm:px-6">
         <div className="mx-auto grid max-w-6xl gap-6 sm:grid-cols-3">
           <Card>
             <CardHeader>
