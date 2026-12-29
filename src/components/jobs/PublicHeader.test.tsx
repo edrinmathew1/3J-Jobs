@@ -9,9 +9,10 @@ vi.mock("@/actions/auth", () => ({
 describe("PublicHeader", () => {
   it("renders candidate navigation without exposing a Staff CRM button", () => {
     render(<PublicHeader />);
-    expect(screen.getByRole("link", { name: "Open Jobs" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "About" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Contact" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open Jobs" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Staff CRM/i)).not.toBeInTheDocument();
   });
 

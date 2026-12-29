@@ -81,6 +81,7 @@ interface StoredDraft {
   salaryPeriod?: "year" | "month";
   experienceYears?: string | number;
   qualification?: string;
+  additionalRemarks?: string | null;
   consentAccepted?: boolean;
   savedAt?: string;
 }
@@ -147,6 +148,7 @@ export function JobApplicationForm({
         ? initialProfile.experienceYears
         : "",
     qualification: initialProfile?.qualification ?? "",
+    additionalRemarks: "",
     consentAccepted: false,
   };
 
@@ -227,6 +229,10 @@ export function JobApplicationForm({
           typeof parsed.qualification === "string"
             ? parsed.qualification
             : defaultValues.qualification,
+        additionalRemarks:
+          typeof parsed.additionalRemarks === "string"
+            ? parsed.additionalRemarks
+            : "",
         consentAccepted: Boolean(parsed.consentAccepted),
       });
       setDraftRestored(true);
@@ -260,6 +266,10 @@ export function JobApplicationForm({
               ? values.experienceYears
               : "",
           qualification: values.qualification,
+          additionalRemarks:
+            typeof values.additionalRemarks === "string"
+              ? values.additionalRemarks
+              : "",
           consentAccepted: values.consentAccepted,
           savedAt: new Date().toISOString(),
         };
@@ -894,6 +904,38 @@ export function JobApplicationForm({
             {resumeError && (
               <p role="alert" className="text-destructive text-xs">
                 {resumeError}
+              </p>
+            )}
+          </div>
+
+          {/* Additional Remarks (Optional) */}
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                htmlFor="apply-additionalRemarks"
+                className="text-foreground block text-xs font-semibold"
+              >
+                Additional Remarks (Optional)
+              </label>
+              <span className="text-muted-foreground text-xs">
+                {typeof watch("additionalRemarks") === "string"
+                  ? String(watch("additionalRemarks")).length
+                  : 0}
+                /1000
+              </span>
+            </div>
+            <textarea
+              id="apply-additionalRemarks"
+              rows={3}
+              maxLength={1000}
+              aria-invalid={Boolean(errors.additionalRemarks)}
+              {...register("additionalRemarks")}
+              className="border-input bg-background w-full rounded-md border px-3 py-2.5 text-sm"
+              placeholder="Share anything you'd like us to know or any questions about the role."
+            />
+            {errors.additionalRemarks && (
+              <p className="text-destructive mt-1 text-xs">
+                {errors.additionalRemarks.message}
               </p>
             )}
           </div>

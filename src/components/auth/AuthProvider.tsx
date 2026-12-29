@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import { usePathname } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export interface AuthUserInfo {
@@ -14,12 +21,14 @@ interface AuthContextValue {
   user: AuthUserInfo | null;
   isSignedIn: boolean;
   loading: boolean;
+  refreshAuth: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue>({
   user: null,
   isSignedIn: false,
   loading: false,
+  refreshAuth: async () => {},
 });
 
 function toAuthUserInfo(
@@ -53,8 +62,21 @@ function toAuthUserInfo(
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [user, setUser] = useState<AuthUserInfo | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const refreshAuth = useCallback(async () => {
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { data } = await supabase.auth.getSession();
+      setUser(toAuthUserInfo(data.session?.user ?? null));
+    } catch {
+      // Ignore if browser client is unconfigured.
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -63,8 +85,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const supabase = createSupabaseBrowserClient();
 
-      // Use getSession() locally first for instantaneous initial UI,
-      // while server components & actions remain the source of truth via getUser().
       void supabase.auth.getSession().then(({ data }) => {
         if (!active) return;
         setUser(toAuthUserInfo(data.session?.user ?? null));
@@ -90,8 +110,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Re-sync local session state after route changes (e.g. server-action sign-in/verify redirects)
+  useEffect(() => {
+    void refreshAuth();
+  }, [pathname, refreshAuth]);
+
   return (
-    <AuthContext.Provider value={{ user, isSignedIn: Boolean(user), loading }}>
+    <AuthContext.Provider
+      value={{ user, isSignedIn: Boolean(user), loading, refreshAuth }}
+    >
       {children}
     </AuthContext.Provider>
   );

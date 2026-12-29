@@ -27,7 +27,7 @@ export function JobCard({ job }: { job: PublicJobSummary }) {
   });
 
   return (
-    <Card className="flex h-full flex-col transition-shadow hover:shadow-md">
+    <Card className="flex h-full flex-col">
       <CardHeader className="p-4 pb-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           {job.domain ? (

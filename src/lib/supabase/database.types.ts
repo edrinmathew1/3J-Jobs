@@ -247,6 +247,7 @@ export interface Database {
           experience_years: number;
           qualification: string;
           resume_path: string;
+          additional_remarks: string | null;
           status: ApplicationStatus;
           consent_at: string;
           created_at: string;
@@ -266,6 +267,7 @@ export interface Database {
           experience_years: number;
           qualification: string;
           resume_path: string;
+          additional_remarks?: string | null;
           status?: ApplicationStatus;
           consent_at: string;
           created_at?: string;
@@ -285,6 +287,7 @@ export interface Database {
           experience_years?: number;
           qualification?: string;
           resume_path?: string;
+          additional_remarks?: string | null;
           status?: ApplicationStatus;
           consent_at?: string;
           created_at?: string;

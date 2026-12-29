@@ -4,6 +4,7 @@ import { useTransition } from "react";
 import { LogOut } from "lucide-react";
 import { signOutAction } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export async function clearPwaRuntimeCaches(): Promise<void> {
   if (typeof window === "undefined") return;
@@ -33,7 +34,13 @@ export function SignOutButton() {
   function handleSignOut() {
     startTransition(async () => {
       await clearPwaRuntimeCaches();
-      await signOutAction();
+      try {
+        await createSupabaseBrowserClient().auth.signOut();
+      } catch {
+        await signOutAction();
+        return;
+      }
+      window.location.assign("/");
     });
   }
 

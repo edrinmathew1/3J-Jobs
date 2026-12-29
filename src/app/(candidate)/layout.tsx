@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { Briefcase, FileText, User } from "lucide-react";
+import { FileText, User } from "lucide-react";
 import { AccountMenu } from "@/components/auth/AccountMenu";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 export default function CandidateLayout({
@@ -16,9 +17,7 @@ export default function CandidateLayout({
             href="/"
             className="text-brand-navy flex items-center gap-2.5 font-bold tracking-tight"
           >
-            <span className="bg-primary text-primary-foreground flex h-9 w-9 items-center justify-center rounded-lg">
-              <Briefcase className="h-5 w-5" aria-hidden="true" />
-            </span>
+            <BrandLogo className="h-9 w-9" />
             <span className="text-base sm:text-lg">
               3J Infotech <span className="text-primary">Careers</span>
             </span>

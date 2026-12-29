@@ -7,6 +7,7 @@ import { recordAuditLog } from "@/lib/security/audit";
 import { assertSameOrigin, getClientIp } from "@/lib/security/origin";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { redactEmail, redactPhone } from "@/lib/security/redact";
+import { redactInappropriateLanguage } from "@/lib/security/profanity";
 import {
   MAX_RESUME_BYTES,
   buildResumeStoragePath,
@@ -321,6 +322,9 @@ export async function submitApplicationAction(
 
   const normalizedPhone = normalizePhoneNumber(data.phone);
   const consentAt = new Date().toISOString();
+  const redactedRemarks = data.additionalRemarks
+    ? redactInappropriateLanguage(data.additionalRemarks).text
+    : null;
 
   const { data: inserted, error: insertError } = await admin
     .from("applications")
@@ -337,6 +341,7 @@ export async function submitApplicationAction(
       experience_years: data.experienceYears,
       qualification: data.qualification,
       resume_path: finalResumePath,
+      additional_remarks: redactedRemarks,
       status: "new",
       consent_at: consentAt,
     })

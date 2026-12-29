@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Briefcase, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { AccountMenu } from "@/components/auth/AccountMenu";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { InstallButton } from "@/components/pwa/InstallButton";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Button } from "@/components/ui/button";
 
 const NAV_LINKS = [
-  { href: "/jobs", label: "Open Jobs" },
+  { href: "/", label: "Home" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
 ];
@@ -20,16 +21,14 @@ export function PublicHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <header className="border-border bg-card/95 sticky top-0 z-40 border-b backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-slate-300/80 bg-transparent backdrop-blur-md dark:border-white/15">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link
           href="/"
           className="text-brand-navy flex items-center gap-2.5 font-bold tracking-tight"
           onClick={() => setMobileOpen(false)}
         >
-          <span className="bg-primary text-primary-foreground flex h-9 w-9 items-center justify-center rounded-lg">
-            <Briefcase className="h-5 w-5" aria-hidden="true" />
-          </span>
+          <BrandLogo className="h-9 w-9" />
           <span className="text-base sm:text-lg">
             3J Infotech <span className="text-primary">Careers</span>
           </span>

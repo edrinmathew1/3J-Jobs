@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,6 +13,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { signInAction, signUpAction } from "@/actions/auth";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { TurnstileWidget } from "@/components/forms/TurnstileWidget";
 import { Button } from "@/components/ui/button";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -39,6 +40,7 @@ export function GlassAuthFlipCard({
   googleAuthEnabled = true,
 }: GlassAuthFlipCardProps) {
   const router = useRouter();
+  const { refreshAuth } = useAuth();
   const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const isFlipped = mode === "signup";
 
@@ -128,6 +130,7 @@ export function GlassAuthFlipCard({
         return;
       }
 
+      await refreshAuth();
       router.push(res.redirectTo ?? "/account");
       router.refresh();
     } finally {
@@ -172,13 +175,27 @@ export function GlassAuthFlipCard({
     }
   }
 
+  const cardWrapperRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isFlipped && cardWrapperRef.current) {
+      const timer = setTimeout(() => {
+        cardWrapperRef.current?.scrollIntoView?.({
+          behavior: "smooth",
+          block: "center",
+        });
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [isFlipped]);
+
   return (
-    <div className="w-full max-w-lg">
+    <div ref={cardWrapperRef} className="w-full max-w-lg">
       {/* Top glass segmented mode switcher */}
       <div
         role="tablist"
         aria-label="Authentication mode"
-        className="mx-auto mb-5 grid w-full max-w-xs grid-cols-2 rounded-full border border-white/40 bg-white/20 p-1 backdrop-blur-md"
+        className="mx-auto mb-5 grid h-12 w-full max-w-xs grid-cols-2 items-stretch gap-1 rounded-full border border-white/40 bg-white/20 p-1 backdrop-blur-md"
       >
         <button
           type="button"
@@ -186,9 +203,9 @@ export function GlassAuthFlipCard({
           aria-selected={!isFlipped}
           onClick={() => switchMode("login")}
           className={cn(
-            "h-10 rounded-full text-sm font-semibold transition-all",
+            "flex h-full w-full items-center justify-center rounded-full text-sm leading-none font-semibold transition-all",
             !isFlipped
-              ? "text-brand-navy bg-white shadow-sm"
+              ? "bg-white text-[#0f295c] dark:bg-[#1d4ed8] dark:text-white"
               : "text-white hover:bg-white/15"
           )}
         >
@@ -200,9 +217,9 @@ export function GlassAuthFlipCard({
           aria-selected={isFlipped}
           onClick={() => switchMode("signup")}
           className={cn(
-            "h-10 rounded-full text-sm font-semibold transition-all",
+            "flex h-full w-full items-center justify-center rounded-full text-sm leading-none font-semibold transition-all",
             isFlipped
-              ? "text-brand-navy bg-white shadow-sm"
+              ? "bg-white text-[#0f295c] dark:bg-[#1d4ed8] dark:text-white"
               : "text-white hover:bg-white/15"
           )}
         >
@@ -224,20 +241,20 @@ export function GlassAuthFlipCard({
           <div
             aria-hidden={isFlipped}
             className={cn(
-              "rounded-2xl border border-white/60 bg-white/85 p-6 shadow-2xl backdrop-blur-xl [backface-visibility:hidden] sm:p-8",
+              "rounded-2xl border border-slate-300/80 bg-white/25 p-6 shadow-2xl backdrop-blur-md [backface-visibility:hidden] sm:p-8 dark:border-white/15 dark:bg-white/10",
               isFlipped
                 ? "pointer-events-none absolute inset-x-0 top-0"
                 : "relative"
             )}
           >
             <div className="mb-6 text-center">
-              <span className="bg-primary/10 text-primary mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl">
+              <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-white/20 text-white">
                 <Lock className="h-5 w-5" aria-hidden="true" />
               </span>
-              <h1 className="text-brand-navy text-2xl font-extrabold tracking-tight">
+              <h1 className="text-2xl font-extrabold tracking-tight text-white">
                 Welcome Back
               </h1>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-white/85">
                 Sign in to autofill applications and track your status.
               </p>
             </div>
@@ -255,7 +272,7 @@ export function GlassAuthFlipCard({
               <div>
                 <label
                   htmlFor="login-email"
-                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  className="mb-1.5 block text-xs font-semibold text-white"
                 >
                   Email address
                 </label>
@@ -272,7 +289,7 @@ export function GlassAuthFlipCard({
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 pr-3 pl-9 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none"
+                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 pr-3 pl-9 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
                   />
                 </div>
               </div>
@@ -281,7 +298,7 @@ export function GlassAuthFlipCard({
                 <div className="mb-1.5 flex items-center justify-between">
                   <label
                     htmlFor="login-password"
-                    className="block text-xs font-semibold text-slate-700"
+                    className="block text-xs font-semibold text-white"
                   >
                     Password
                   </label>
@@ -301,13 +318,13 @@ export function GlassAuthFlipCard({
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="Enter your password"
-                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 pr-11 pl-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none"
+                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 pr-11 pl-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
                   />
                   <button
                     type="button"
                     aria-label={showLoginPw ? "Hide password" : "Show password"}
                     onClick={() => setShowLoginPw((v) => !v)}
-                    className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
+                    className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:text-[#a3a3a3]"
                   >
                     {showLoginPw ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -348,28 +365,38 @@ export function GlassAuthFlipCard({
             {googleAuthEnabled && (
               <>
                 <div className="my-5 flex items-center gap-3">
-                  <span className="h-px flex-1 bg-slate-200" />
-                  <span className="text-xs font-medium text-slate-500">or</span>
-                  <span className="h-px flex-1 bg-slate-200" />
+                  <span className="h-px flex-1 bg-white/25" />
+                  <span className="text-xs font-medium text-white/80">or</span>
+                  <span className="h-px flex-1 bg-white/25" />
                 </div>
 
                 <Button
                   type="button"
-                  variant="outline"
-                  className="w-full bg-white/90"
+                  size="lg"
+                  className="w-full"
                   onClick={handleGoogleLogin}
                 >
+                  <svg
+                    className="h-4 w-4 shrink-0"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path
+                      fill="#ffffff"
+                      d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27c3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10c5.35 0 9.25-3.67 9.25-9.09c0-1.15-.15-1.81-.15-1.81Z"
+                    />
+                  </svg>
                   Continue with Google
                 </Button>
               </>
             )}
 
-            <p className="mt-6 text-center text-sm text-slate-600">
+            <p className="mt-6 text-center text-sm text-white/85">
               New to 3J Infotech?{" "}
               <button
                 type="button"
                 onClick={() => switchMode("signup")}
-                className="text-primary font-semibold hover:underline"
+                className="font-semibold text-sky-200 hover:underline"
               >
                 Create an account
               </button>
@@ -380,22 +407,22 @@ export function GlassAuthFlipCard({
           <div
             aria-hidden={!isFlipped}
             className={cn(
-              "[transform:rotateY(180deg)] rounded-2xl border border-white/60 bg-white/85 p-6 shadow-2xl backdrop-blur-xl [backface-visibility:hidden] sm:p-8",
+              "[transform:rotateY(180deg)] rounded-2xl border border-slate-300/80 bg-white/25 p-6 shadow-2xl backdrop-blur-md [backface-visibility:hidden] sm:p-8 dark:border-white/15 dark:bg-white/10",
               !isFlipped
                 ? "pointer-events-none absolute inset-x-0 top-0"
                 : "relative"
             )}
           >
             <div className="mb-5 text-center">
-              <span className="bg-primary/10 text-primary mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl">
+              <span className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl bg-white/20 text-white">
                 <UserPlus className="h-5 w-5" aria-hidden="true" />
               </span>
-              <h2 className="text-brand-navy text-2xl font-extrabold tracking-tight">
+              <h2 className="text-2xl font-extrabold tracking-tight text-white">
                 Create Candidate Account
               </h2>
-              <p className="mt-1 flex items-center justify-center gap-1 text-xs text-slate-600">
+              <p className="mt-1 flex items-center justify-center gap-1 text-xs text-white/85">
                 <Sparkles
-                  className="text-primary h-3.5 w-3.5"
+                  className="h-3.5 w-3.5 text-white"
                   aria-hidden="true"
                 />
                 Save your details once to autofill future applications in 30
@@ -417,7 +444,7 @@ export function GlassAuthFlipCard({
                 <div>
                   <label
                     htmlFor="signup-name"
-                    className="mb-1 block text-xs font-semibold text-slate-700"
+                    className="mb-1 block text-xs font-semibold text-white"
                   >
                     Full name *
                   </label>
@@ -428,7 +455,7 @@ export function GlassAuthFlipCard({
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Ananya Krishnan"
-                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none"
+                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
                   />
                   {signupFieldErrors.fullName?.[0] && (
                     <p className="text-destructive mt-1 text-xs">
@@ -440,7 +467,7 @@ export function GlassAuthFlipCard({
                 <div>
                   <label
                     htmlFor="signup-phone"
-                    className="mb-1 block text-xs font-semibold text-slate-700"
+                    className="mb-1 block text-xs font-semibold text-white"
                   >
                     Phone number *
                   </label>
@@ -451,7 +478,7 @@ export function GlassAuthFlipCard({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+91 98765 43210"
-                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none"
+                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
                   />
                   {signupFieldErrors.phone?.[0] && (
                     <p className="text-destructive mt-1 text-xs">
@@ -464,7 +491,7 @@ export function GlassAuthFlipCard({
               <div>
                 <label
                   htmlFor="signup-email"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-white"
                 >
                   Email address *
                 </label>
@@ -476,7 +503,7 @@ export function GlassAuthFlipCard({
                   value={signupEmail}
                   onChange={(e) => setSignupEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none"
+                  className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
                 />
                 {signupFieldErrors.email?.[0] && (
                   <p className="text-destructive mt-1 text-xs">
@@ -488,7 +515,7 @@ export function GlassAuthFlipCard({
               <div>
                 <label
                   htmlFor="signup-password"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  className="mb-1 block text-xs font-semibold text-white"
                 >
                   Password (min 10 characters) *
                 </label>
@@ -502,7 +529,7 @@ export function GlassAuthFlipCard({
                     value={signupPassword}
                     onChange={(e) => setSignupPassword(e.target.value)}
                     placeholder="At least 10 characters"
-                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 pr-11 pl-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none"
+                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 pr-11 pl-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
                   />
                   <button
                     type="button"
@@ -510,7 +537,7 @@ export function GlassAuthFlipCard({
                       showSignupPw ? "Hide password" : "Show password"
                     }
                     onClick={() => setShowSignupPw((v) => !v)}
-                    className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"
+                    className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:text-[#a3a3a3]"
                   >
                     {showSignupPw ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -530,7 +557,7 @@ export function GlassAuthFlipCard({
                 <div>
                   <label
                     htmlFor="signup-domain"
-                    className="mb-1 block text-xs font-semibold text-slate-700"
+                    className="mb-1 block text-xs font-semibold text-white"
                   >
                     Primary domain
                   </label>
@@ -538,7 +565,7 @@ export function GlassAuthFlipCard({
                     id="signup-domain"
                     value={domainId}
                     onChange={(e) => setDomainId(e.target.value)}
-                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none"
+                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
                   >
                     <option value="">Select domain</option>
                     {domains.map((d) => (
@@ -552,7 +579,7 @@ export function GlassAuthFlipCard({
                 <div>
                   <label
                     htmlFor="signup-exp"
-                    className="mb-1 block text-xs font-semibold text-slate-700"
+                    className="mb-1 block text-xs font-semibold text-white"
                   >
                     Experience (years) *
                   </label>
@@ -565,7 +592,7 @@ export function GlassAuthFlipCard({
                     required
                     value={experienceYears}
                     onChange={(e) => setExperienceYears(e.target.value)}
-                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none"
+                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
                   />
                 </div>
               </div>
@@ -574,7 +601,7 @@ export function GlassAuthFlipCard({
                 <div>
                   <label
                     htmlFor="signup-qual"
-                    className="mb-1 block text-xs font-semibold text-slate-700"
+                    className="mb-1 block text-xs font-semibold text-white"
                   >
                     Highest qualification *
                   </label>
@@ -585,7 +612,7 @@ export function GlassAuthFlipCard({
                     value={qualification}
                     onChange={(e) => setQualification(e.target.value)}
                     placeholder="e.g. B.Tech CSE, MCA"
-                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none"
+                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
                   />
                   {signupFieldErrors.qualification?.[0] && (
                     <p className="text-destructive mt-1 text-xs">
@@ -597,7 +624,7 @@ export function GlassAuthFlipCard({
                 <div>
                   <label
                     htmlFor="signup-salary"
-                    className="mb-1 block text-xs font-semibold text-slate-700"
+                    className="mb-1 block text-xs font-semibold text-white"
                   >
                     Expected salary (optional)
                   </label>
@@ -609,7 +636,7 @@ export function GlassAuthFlipCard({
                       value={expectedSalary}
                       onChange={(e) => setExpectedSalary(e.target.value)}
                       placeholder="1200000"
-                      className="focus-visible:ring-primary h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white/90 px-2.5 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none"
+                      className="focus-visible:ring-primary h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white/90 px-2.5 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
                     />
                     <select
                       aria-label="Salary currency"
@@ -617,7 +644,7 @@ export function GlassAuthFlipCard({
                       onChange={(e) =>
                         setSalaryCurrency(e.target.value as "INR" | "USD")
                       }
-                      className="h-11 rounded-lg border border-slate-200 bg-white/90 px-2 text-xs font-medium text-slate-800"
+                      className="h-11 rounded-lg border border-slate-200 bg-white/90 px-2 text-xs font-medium text-slate-800 dark:border-[#2e2e2e]"
                     >
                       <option value="INR">INR</option>
                       <option value="USD">USD</option>
@@ -628,7 +655,7 @@ export function GlassAuthFlipCard({
                       onChange={(e) =>
                         setSalaryPeriod(e.target.value as "year" | "month")
                       }
-                      className="h-11 rounded-lg border border-slate-200 bg-white/90 px-2 text-xs font-medium text-slate-800"
+                      className="h-11 rounded-lg border border-slate-200 bg-white/90 px-2 text-xs font-medium text-slate-800 dark:border-[#2e2e2e]"
                     >
                       <option value="year">/yr</option>
                       <option value="month">/mo</option>
@@ -637,7 +664,7 @@ export function GlassAuthFlipCard({
                 </div>
               </div>
 
-              <label className="flex items-start gap-2.5 rounded-lg border border-slate-200/80 bg-white/60 p-3 text-xs text-slate-700">
+              <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white/60 p-3 text-xs text-slate-700 dark:border-[#2e2e2e]/80 dark:text-neutral-200">
                 <input
                   type="checkbox"
                   required
@@ -684,12 +711,12 @@ export function GlassAuthFlipCard({
               </Button>
             </form>
 
-            <p className="mt-5 text-center text-sm text-slate-600">
+            <p className="mt-5 text-center text-sm text-white/85">
               Already have an account?{" "}
               <button
                 type="button"
                 onClick={() => switchMode("login")}
-                className="text-primary font-semibold hover:underline"
+                className="font-semibold text-sky-200 hover:underline"
               >
                 Sign in instead
               </button>

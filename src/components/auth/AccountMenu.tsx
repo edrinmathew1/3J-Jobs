@@ -6,6 +6,7 @@ import { FileText, LogIn, LogOut, User, UserPlus } from "lucide-react";
 import { signOutAction } from "@/actions/auth";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { clearPwaRuntimeCaches } from "@/components/pwa/SignOutButton";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 function getInitials(fullName: string | null, email: string): string {
   const source = fullName?.trim() || email.split("@")[0] || "U";
@@ -17,7 +18,7 @@ function getInitials(fullName: string | null, email: string): string {
 }
 
 export function AccountMenu() {
-  const { user } = useAuth();
+  const { user, refreshAuth } = useAuth();
   const [open, setOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -59,7 +60,14 @@ export function AccountMenu() {
     startTransition(async () => {
       setOpen(false);
       await clearPwaRuntimeCaches();
-      await signOutAction();
+      try {
+        await createSupabaseBrowserClient().auth.signOut();
+      } catch {
+        await signOutAction();
+        return;
+      }
+      await refreshAuth();
+      window.location.assign("/");
     });
   }
 
@@ -74,22 +82,32 @@ export function AccountMenu() {
         aria-label={open ? "Close account menu" : "Open account menu"}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="border-border bg-secondary text-brand-navy hover:border-primary/60 focus-visible:ring-ring inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:outline-none md:h-9 md:w-9"
+        className="border-border bg-secondary text-brand-navy hover:border-primary/60 focus-visible:ring-ring relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:outline-none md:h-9 md:w-9"
       >
-        {showAvatarImage ? (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={user!.avatarUrl!}
-            alt={user?.fullName || "User avatar"}
-            className="h-full w-full object-cover"
-            onError={() => setAvatarFailed(true)}
-          />
-        ) : user ? (
-          <span aria-hidden="true">
-            {getInitials(user.fullName, user.email)}
+        <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full">
+          {showAvatarImage ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={user!.avatarUrl!}
+              alt={user?.fullName || "User avatar"}
+              className="h-full w-full object-cover"
+              onError={() => setAvatarFailed(true)}
+            />
+          ) : user ? (
+            <span aria-hidden="true">
+              {getInitials(user.fullName, user.email)}
+            </span>
+          ) : (
+            <User className="h-4 w-4" aria-hidden="true" />
+          )}
+        </span>
+        {!user && (
+          <span
+            aria-hidden="true"
+            className="bg-primary text-primary-foreground ring-background absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full text-[10px] leading-none font-bold ring-2"
+          >
+            ?
           </span>
-        ) : (
-          <User className="h-4 w-4" aria-hidden="true" />
         )}
       </button>
 
