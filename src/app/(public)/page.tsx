@@ -7,7 +7,7 @@ import {
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
-import { JobCard } from "@/components/jobs/JobCard";
+import { FeaturedJobsCarousel } from "@/components/jobs/FeaturedJobsCarousel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -74,9 +74,14 @@ export default async function HomePage() {
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <Link href="/jobs">
-              <Button variant="outline" size="sm">
+              <Button variant="outline" size="sm" className="rounded-full px-5">
                 View All Open Roles
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </Link>
+            <Link href="/quick-apply">
+              <Button size="sm" className="rounded-full px-5">
+                Quick Apply
               </Button>
             </Link>
           </div>
@@ -159,11 +164,7 @@ export default async function HomePage() {
         </div>
 
         {featuredJobs.length > 0 ? (
-          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {featuredJobs.map((job) => (
-              <JobCard key={job.id} job={job} />
-            ))}
-          </div>
+          <FeaturedJobsCarousel jobs={featuredJobs} />
         ) : (
           <Card className="mt-6">
             <CardHeader>
@@ -180,47 +181,53 @@ export default async function HomePage() {
       {/* Value props */}
       <section className="px-4 py-12 sm:px-6">
         <div className="mx-auto grid max-w-6xl gap-6 sm:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <Building2
-                className="text-primary mb-2 h-6 w-6"
-                aria-hidden="true"
-              />
-              <CardTitle>Fast Applications</CardTitle>
-              <CardDescription>
-                Autofill your profile and resume or apply directly as a guest in
-                a clean mobile-first flow.
-              </CardDescription>
-            </CardHeader>
-          </Card>
+          <Link href="/quick-apply" className="block">
+            <Card className="h-full">
+              <CardHeader>
+                <Building2
+                  className="text-primary mb-2 h-6 w-6"
+                  aria-hidden="true"
+                />
+                <CardTitle>Fast Applications</CardTitle>
+                <CardDescription>
+                  Autofill your profile and resume or apply directly as a guest
+                  in a clean mobile-first flow.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
 
-          <Card>
-            <CardHeader>
-              <ShieldCheck
-                className="text-primary mb-2 h-6 w-6"
-                aria-hidden="true"
-              />
-              <CardTitle>Privacy First</CardTitle>
-              <CardDescription>
-                Private resume storage, explicit DPDP consent controls, and
-                strict row-level access protection.
-              </CardDescription>
-            </CardHeader>
-          </Card>
+          <Link href="/privacy" className="block">
+            <Card className="h-full">
+              <CardHeader>
+                <ShieldCheck
+                  className="text-primary mb-2 h-6 w-6"
+                  aria-hidden="true"
+                />
+                <CardTitle>Privacy First</CardTitle>
+                <CardDescription>
+                  Private resume storage, explicit DPDP consent controls, and
+                  strict row-level access protection.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
 
-          <Card>
-            <CardHeader>
-              <Smartphone
-                className="text-primary mb-2 h-6 w-6"
-                aria-hidden="true"
-              />
-              <CardTitle>Installable PWA</CardTitle>
-              <CardDescription>
-                Designed for low-end Android phones and iOS Safari with offline
-                job browsing support.
-              </CardDescription>
-            </CardHeader>
-          </Card>
+          <Link href="/install-app" className="block">
+            <Card className="h-full">
+              <CardHeader>
+                <Smartphone
+                  className="text-primary mb-2 h-6 w-6"
+                  aria-hidden="true"
+                />
+                <CardTitle>Installable PWA</CardTitle>
+                <CardDescription>
+                  Designed for low-end Android phones and iOS Safari with
+                  offline job browsing support.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
         </div>
       </section>
     </div>

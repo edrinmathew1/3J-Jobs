@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Home } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { PageTransition } from "@/components/ui/PageTransition";
 
 export default function AuthLayout({
   children,
@@ -40,7 +41,9 @@ export default function AuthLayout({
         <span className="text-lg">3J Infotech Careers</span>
       </Link>
 
-      <div className="relative z-10 flex w-full justify-center">{children}</div>
+      <div className="relative z-10 flex w-full justify-center">
+        <PageTransition>{children}</PageTransition>
+      </div>
     </div>
   );
 }
