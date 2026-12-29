@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { Check, PlusSquare, Share, X } from "lucide-react";
+import Link from "next/link";
+import { Check, PlusSquare, Share, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface IOSInstallModalProps {
@@ -102,7 +103,30 @@ export function IOSInstallModal({ open, onClose }: IOSInstallModalProps) {
           </li>
         </ol>
 
-        <div className="mt-5">
+        <div className="border-border bg-secondary/40 mt-4 rounded-xl border p-3 text-xs">
+          <p className="text-foreground flex items-center gap-1.5 font-semibold">
+            <ShieldCheck
+              className="text-primary h-3.5 w-3.5"
+              aria-hidden="true"
+            />
+            App Storage &amp; Data Notice
+          </p>
+          <p className="text-muted-foreground mt-1 leading-relaxed">
+            Installing caches only public job pages and the app shell offline.
+            Resumes, personal profile data, and signed URLs are never cached
+            offline. Review our{" "}
+            <Link
+              href="/privacy"
+              onClick={onClose}
+              className="text-primary font-medium hover:underline"
+            >
+              Privacy Policy
+            </Link>
+            .
+          </p>
+        </div>
+
+        <div className="mt-4">
           <Button type="button" onClick={onClose} className="h-11 w-full">
             Got It
           </Button>

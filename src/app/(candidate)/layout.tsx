@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FileText, User } from "lucide-react";
 import { AccountMenu } from "@/components/auth/AccountMenu";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { NotificationMenu } from "@/components/notifications/NotificationMenu";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 export default function CandidateLayout({
@@ -32,6 +33,7 @@ export default function CandidateLayout({
               Open Jobs
             </Link>
             <ThemeToggle />
+            <NotificationMenu />
             <AccountMenu />
           </div>
         </div>

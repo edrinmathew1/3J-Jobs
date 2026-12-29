@@ -13,6 +13,7 @@ const uuidSchema = z.string().uuid();
 export async function createDomainAction(input: unknown): Promise<{
   ok: boolean;
   message?: string;
+  domain?: { id: string; name: string; slug: string };
 }> {
   try {
     await assertSameOrigin();
@@ -62,7 +63,17 @@ export async function createDomainAction(input: unknown): Promise<{
   revalidatePath("/");
   revalidatePath("/jobs");
   revalidatePath("/admin/domains");
-  return { ok: true, message: "Domain created." };
+  revalidatePath("/admin/jobs");
+  revalidatePath("/admin/jobs/new");
+  return {
+    ok: true,
+    message: "Domain created.",
+    domain: {
+      id: data.id,
+      name: parsed.data.name,
+      slug: parsed.data.slug,
+    },
+  };
 }
 
 export async function toggleDomainActiveAction(

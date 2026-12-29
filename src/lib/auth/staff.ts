@@ -25,59 +25,56 @@ type ResolvedStaffOutcome =
   | { status: "ok"; context: StaffContext };
 
 const resolveBaseStaffContext = cache(
-  async (): Promise<ResolvedStaffOutcome> => {
+  async (verifyFreshSession = false): Promise<ResolvedStaffOutcome> => {
     const supabase = await createSupabaseServerClient();
 
-    // Verify local JWT claims (~1ms) so staff DB query runs in parallel with getUser().
-    const { data: claimsData } = await supabase.auth.getClaims();
-    const claimSub =
-      typeof claimsData?.claims?.sub === "string"
-        ? claimsData.claims.sub
-        : null;
+    // Fast path: verify local JWT claims (~1ms cached JWKS) and check live Postgres staff row.
+    // Skips the extra ~350ms remote Auth /user round-trip on normal CRM tab navigations.
+    if (!verifyFreshSession) {
+      const { data: claimsData } = await supabase.auth.getClaims();
+      const claims = claimsData?.claims as
+        | {
+            sub?: unknown;
+            email?: unknown;
+            aal?: unknown;
+            user_metadata?: { full_name?: unknown };
+          }
+        | undefined;
 
-    if (claimSub) {
-      const [
-        {
-          data: { user },
-          error: authError,
-        },
-        { data: staffRow, error: staffError },
-        { data: aalData },
-      ] = await Promise.all([
-        supabase.auth.getUser(),
-        supabase
+      const claimSub = typeof claims?.sub === "string" ? claims.sub : null;
+      const claimEmail =
+        typeof claims?.email === "string" ? claims.email : null;
+
+      if (claimSub && claimEmail) {
+        const { data: staffRow, error: staffError } = await supabase
           .from("staff")
           .select("id, role, is_active")
           .eq("user_id", claimSub)
-          .maybeSingle(),
-        supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-      ]);
+          .maybeSingle();
 
-      if (authError || !user || !user.email) {
-        return { status: "unauthenticated" };
+        if (staffError || !staffRow || !staffRow.is_active) {
+          return { status: "unauthorized" };
+        }
+
+        const currentAal = claims?.aal === "aal2" ? "aal2" : "aal1";
+        const metaFullName =
+          typeof claims?.user_metadata?.full_name === "string" &&
+          claims.user_metadata.full_name.trim().length > 0
+            ? claims.user_metadata.full_name.trim()
+            : null;
+
+        return {
+          status: "ok",
+          context: {
+            userId: claimSub,
+            email: claimEmail,
+            fullName: metaFullName,
+            staffId: staffRow.id,
+            role: staffRow.role,
+            aal: currentAal,
+          },
+        };
       }
-      if (staffError || !staffRow || !staffRow.is_active) {
-        return { status: "unauthorized" };
-      }
-
-      const currentAal = aalData?.currentLevel === "aal2" ? "aal2" : "aal1";
-      const metaFullName =
-        typeof user.user_metadata?.full_name === "string" &&
-        user.user_metadata.full_name.trim().length > 0
-          ? user.user_metadata.full_name.trim()
-          : null;
-
-      return {
-        status: "ok",
-        context: {
-          userId: user.id,
-          email: user.email,
-          fullName: metaFullName,
-          staffId: staffRow.id,
-          role: staffRow.role,
-          aal: currentAal,
-        },
-      };
     }
 
     const {
@@ -132,8 +129,9 @@ const resolveBaseStaffContext = cache(
 export async function requireActiveStaff(options?: {
   minRole?: StaffRole;
   allowAal1ForMfaSetup?: boolean;
+  verifyFreshSession?: boolean;
 }): Promise<StaffContext> {
-  const outcome = await resolveBaseStaffContext();
+  const outcome = await resolveBaseStaffContext(options?.verifyFreshSession);
 
   if (outcome.status === "unauthenticated") {
     redirect("/admin/login");

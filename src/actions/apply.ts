@@ -3,6 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { sendApplicationConfirmationEmail } from "@/lib/email/mailer";
 import { isJobAcceptingApplications } from "@/lib/jobs/format";
+import {
+  buildStatusNotificationPayload,
+  insertSingleCandidateNotification,
+} from "@/lib/notifications";
 import { recordAuditLog } from "@/lib/security/audit";
 import { assertSameOrigin, getClientIp } from "@/lib/security/origin";
 import { checkRateLimit } from "@/lib/security/rate-limit";
@@ -376,6 +380,18 @@ export async function submitApplicationAction(
     entityId: inserted.id,
     metadata: { job_slug: job.slug, is_guest: !verifiedUserId },
   });
+
+  if (verifiedUserId) {
+    await insertSingleCandidateNotification(
+      buildStatusNotificationPayload({
+        userId: verifiedUserId,
+        applicationId: inserted.id,
+        status: "new",
+        jobTitle: job.title,
+        isInitialSubmission: true,
+      })
+    );
+  }
 
   try {
     revalidatePath("/admin");

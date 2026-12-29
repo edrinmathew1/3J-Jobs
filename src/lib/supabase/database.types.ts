@@ -3,6 +3,8 @@ export type WorkMode = "onsite" | "hybrid" | "remote";
 export type JobType = "full_time" | "part_time" | "contract" | "internship";
 export type JobStatus = "draft" | "published" | "closed" | "archived";
 export type SalaryPeriod = "year" | "month" | "hour";
+export type NotificationType =
+  "application_submitted" | "status_changed" | "application_removed";
 export type ApplicationStatus =
   | "new"
   | "reviewed"
@@ -381,6 +383,42 @@ export interface Database {
         };
         Update: never;
         Relationships: [];
+      };
+      notifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          application_id: string | null;
+          type: NotificationType;
+          title: string;
+          message: string;
+          href: string;
+          is_read: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          application_id?: string | null;
+          type: NotificationType;
+          title: string;
+          message: string;
+          href?: string;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          is_read?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_application_id_fkey";
+            columns: ["application_id"];
+            isOneToOne: false;
+            referencedRelation: "applications";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: Record<string, never>;

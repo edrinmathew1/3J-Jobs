@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import Link from "next/link";
+import { Download, ShieldCheck, X } from "lucide-react";
 import { IOSInstallModal } from "@/components/pwa/IOSInstallModal";
 import { Button } from "@/components/ui/button";
 
@@ -50,6 +51,7 @@ export function InstallButton({
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [iosModalOpen, setIosModalOpen] = useState(false);
+  const [chromiumNoticeOpen, setChromiumNoticeOpen] = useState(false);
 
   useEffect(() => {
     const isStandalone =
@@ -95,19 +97,25 @@ export function InstallButton({
 
   async function handleInstallClick() {
     if (mode === "chromium" && deferredPrompt) {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      trackInstallEvent({ platform: "chromium", outcome: choice.outcome });
-      setDeferredPrompt(null);
-      if (choice.outcome === "accepted") {
-        setMode("hidden");
-      }
+      setChromiumNoticeOpen(true);
       return;
     }
 
     if (mode === "ios") {
       trackInstallEvent({ platform: "ios", outcome: "opened_modal" });
       setIosModalOpen(true);
+    }
+  }
+
+  async function confirmChromiumInstall() {
+    if (!deferredPrompt) return;
+    setChromiumNoticeOpen(false);
+    await deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice;
+    trackInstallEvent({ platform: "chromium", outcome: choice.outcome });
+    setDeferredPrompt(null);
+    if (choice.outcome === "accepted") {
+      setMode("hidden");
     }
   }
 
@@ -156,6 +164,86 @@ export function InstallButton({
         open={iosModalOpen}
         onClose={() => setIosModalOpen(false)}
       />
+      {chromiumNoticeOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setChromiumNoticeOpen(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pwa-install-privacy-title"
+            className="border-border bg-card text-card-foreground w-full max-w-md rounded-2xl border p-5 shadow-xl sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck
+                  className="text-primary h-5 w-5 shrink-0"
+                  aria-hidden="true"
+                />
+                <h2
+                  id="pwa-install-privacy-title"
+                  className="text-brand-navy text-lg font-bold"
+                >
+                  Install 3J Jobs App
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close install notice"
+                onClick={() => setChromiumNoticeOpen(false)}
+                className="border-border text-muted-foreground hover:text-foreground inline-flex h-10 w-10 items-center justify-center rounded-md border"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="text-muted-foreground mt-3 space-y-2 text-xs leading-relaxed sm:text-sm">
+              <p>
+                Installing adds{" "}
+                <strong className="text-foreground">3J Jobs</strong> to your
+                device for faster access.
+              </p>
+              <p>
+                Offline storage caches only public job pages and the app shell.
+                Your resumes, applications, and signed download links are never
+                stored in offline cache. Essential security cookies and
+                submitted data are handled under India&apos;s DPDP Act 2023 (
+                <Link
+                  href="/privacy"
+                  onClick={() => setChromiumNoticeOpen(false)}
+                  className="text-primary font-medium hover:underline"
+                >
+                  Privacy Policy
+                </Link>
+                ).
+              </p>
+            </div>
+
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setChromiumNoticeOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void confirmChromiumInstall()}
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Continue &amp; Install
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

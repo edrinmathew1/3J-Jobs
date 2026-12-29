@@ -6,6 +6,7 @@ import { Menu, X } from "lucide-react";
 import { AccountMenu } from "@/components/auth/AccountMenu";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { NotificationMenu } from "@/components/notifications/NotificationMenu";
 import { InstallButton } from "@/components/pwa/InstallButton";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -59,11 +60,13 @@ export function PublicHeader() {
           </Link>
           <InstallButton variant="header" />
           <ThemeToggle />
+          <NotificationMenu />
           <AccountMenu />
         </nav>
 
         <div className="flex items-center gap-2 md:hidden">
           <ThemeToggle />
+          <NotificationMenu />
           <AccountMenu />
           <button
             type="button"

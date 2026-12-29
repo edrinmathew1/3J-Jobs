@@ -37,6 +37,15 @@ test.describe("PWA Install UI", () => {
       .first();
     await installBtn.click();
 
+    const installDialog = page.getByRole("dialog", {
+      name: /install 3j jobs app/i,
+    });
+    await expect(installDialog).toBeVisible();
+    await expect(installDialog.getByText(/dpdp act 2023/i)).toBeVisible();
+    await installDialog
+      .getByRole("button", { name: /continue & install/i })
+      .click();
+
     const calls = await page.evaluate(
       () => (window as unknown as Record<string, number>).__installPromptCalled
     );
@@ -68,6 +77,7 @@ test.describe("PWA Install UI", () => {
     await expect(dialog.getByText(/1\. tap share/i)).toBeVisible();
     await expect(dialog.getByText(/2\. add to home screen/i)).toBeVisible();
     await expect(dialog.getByText(/3\. tap add/i)).toBeVisible();
+    await expect(dialog.getByText(/app storage & data notice/i)).toBeVisible();
 
     await dialog.getByRole("button", { name: /got it/i }).click();
     await expect(dialog).toBeHidden();
@@ -92,5 +102,20 @@ test.describe("PWA Install UI", () => {
     await expect(
       page.getByRole("button", { name: /download app/i })
     ).toHaveCount(0);
+  });
+
+  test("shows cookie & data collection prompt for new users and persists dismissal", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const banner = page.getByRole("region", {
+      name: /cookie and data privacy notice/i,
+    });
+    await expect(banner).toBeVisible({ timeout: 10_000 });
+    await banner.getByRole("button", { name: /accept all/i }).click();
+    await expect(banner).toBeHidden();
+
+    await page.reload();
+    await expect(banner).toHaveCount(0);
   });
 });

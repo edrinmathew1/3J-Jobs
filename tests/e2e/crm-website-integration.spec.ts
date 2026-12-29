@@ -153,8 +153,10 @@ test.describe("CRM <-> Website Full Bidirectional Integration & Analytics", () =
       createdJobId = jobRow!.id;
 
       // 3. Verify the job is immediately visible on the Public Website (/jobs and /jobs/[slug])
-      await webPage.goto(`/jobs?q=${encodeURIComponent(jobTitle)}`);
-      await expect(webPage.getByText(jobTitle)).toBeVisible({
+      await webPage.goto(`/jobs?q=${encodeURIComponent(jobTitle)}`, {
+        waitUntil: "networkidle",
+      });
+      await expect(webPage.getByText(jobTitle).first()).toBeVisible({
         timeout: 15_000,
       });
 
@@ -253,10 +255,13 @@ test.describe("CRM <-> Website Full Bidirectional Integration & Analytics", () =
       await crmPage.getByRole("link", { name: "Last 7 days" }).click();
       await expect(crmPage).toHaveURL(/range=7d/, { timeout: 15_000 });
 
-      // 6. Verify Applicants Workspace Drawer, Note, and Secure Resume Download
+      // 6. Verify Applicants Workspace Multi-sort, Drawer, Note, and Secure Resume Download
       await crmPage.goto(
         `/admin/applicants?q=${encodeURIComponent(candidateEmail)}`
       );
+      await crmPage.getByLabel("Add sort criterion").selectOption("domain");
+      await expect(crmPage.getByText(/Reset sort/i)).toBeVisible();
+
       await crmPage
         .getByRole("button", { name: "Ananya Loop Candidate", exact: true })
         .click();

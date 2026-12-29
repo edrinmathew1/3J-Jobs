@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ArrowDown,
+  ArrowUp,
   Download,
   ExternalLink,
   FileText,
@@ -23,8 +25,17 @@ import {
   updateApplicantsStatusAction,
   type ApplicantDetailData,
 } from "@/actions/crm-applicants";
+import {
+  MultiSortBar,
+  type SortFieldOption,
+} from "@/components/admin/MultiSortBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  applyMultiSort,
+  toggleSortKey,
+  type SortCriterion,
+} from "@/lib/admin/sorting";
 import type { ApplicationStatus } from "@/lib/supabase/database.types";
 import { APPLICATION_STATUSES } from "@/lib/validation/crm";
 
@@ -34,12 +45,44 @@ export interface ApplicantListRow {
   email: string;
   phone: string;
   experience_years: number;
+  expected_salary?: number | null;
+  salary_currency?: string;
+  salary_period?: string;
   qualification: string;
   status: ApplicationStatus;
   created_at: string;
   job: { id: string; title: string } | null;
   domain: { id: string; name: string } | null;
 }
+
+type ApplicantSortKey =
+  | "created_at"
+  | "full_name"
+  | "job"
+  | "domain"
+  | "experience_years"
+  | "expected_salary"
+  | "status";
+
+const APPLICANT_SORT_OPTIONS: readonly SortFieldOption<ApplicantSortKey>[] = [
+  { key: "created_at", label: "Applied Date", defaultDir: "desc" },
+  { key: "domain", label: "Domain", defaultDir: "asc" },
+  { key: "status", label: "Status", defaultDir: "asc" },
+  { key: "job", label: "Job Title", defaultDir: "asc" },
+  { key: "experience_years", label: "Experience", defaultDir: "desc" },
+  { key: "expected_salary", label: "Expected Salary", defaultDir: "desc" },
+  { key: "full_name", label: "Candidate Name", defaultDir: "asc" },
+];
+
+const APP_STATUS_RANK: Record<ApplicationStatus, number> = {
+  new: 1,
+  reviewed: 2,
+  shortlisted: 3,
+  interview: 4,
+  offered: 5,
+  hired: 6,
+  rejected: 7,
+};
 
 interface ApplicantsWorkspaceProps {
   initialRows: ApplicantListRow[];
@@ -60,6 +103,9 @@ export function ApplicantsWorkspace({
     setSelectedIds([]);
   }, [initialRows]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [sortCriteria, setSortCriteria] = useState<
+    SortCriterion<ApplicantSortKey>[]
+  >([{ key: "created_at", dir: "desc" }]);
   const [bulkStatus, setBulkStatus] = useState<ApplicationStatus>("reviewed");
   const [bulkSaving, setBulkSaving] = useState(false);
 
@@ -72,13 +118,52 @@ export function ApplicantsWorkspace({
   const [resumeBusy, setResumeBusy] = useState(false);
   const [signedResumeLink, setSignedResumeLink] = useState<string | null>(null);
 
-  const allSelected = rows.length > 0 && selectedIds.length === rows.length;
+  const sortedRows = useMemo(
+    () =>
+      applyMultiSort(rows, sortCriteria, {
+        created_at: (r) => r.created_at,
+        full_name: (r) => r.full_name,
+        job: (r) => r.job?.title ?? "",
+        domain: (r) => r.domain?.name ?? "",
+        experience_years: (r) => r.experience_years,
+        expected_salary: (r) => r.expected_salary ?? null,
+        status: (r) => APP_STATUS_RANK[r.status] ?? 99,
+      }),
+    [rows, sortCriteria]
+  );
+
+  function handleHeaderSort(
+    key: ApplicantSortKey,
+    defaultDir: "asc" | "desc",
+    e: React.MouseEvent
+  ) {
+    setSortCriteria((curr) => toggleSortKey(curr, key, defaultDir, e.shiftKey));
+  }
+
+  function renderSortIndicator(key: ApplicantSortKey) {
+    const idx = sortCriteria.findIndex((c) => c.key === key);
+    if (idx === -1) return null;
+    const item = sortCriteria[idx]!;
+    return (
+      <span className="text-primary ml-1 inline-flex items-center gap-0.5 text-[10px]">
+        {item.dir === "asc" ? (
+          <ArrowUp className="h-3 w-3" aria-hidden="true" />
+        ) : (
+          <ArrowDown className="h-3 w-3" aria-hidden="true" />
+        )}
+        {sortCriteria.length > 1 && <span>{idx + 1}</span>}
+      </span>
+    );
+  }
+
+  const allSelected =
+    sortedRows.length > 0 && selectedIds.length === sortedRows.length;
 
   function toggleSelectAll() {
     if (allSelected) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(rows.map((r) => r.id));
+      setSelectedIds(sortedRows.map((r) => r.id));
     }
   }
 
@@ -303,6 +388,15 @@ export function ApplicantsWorkspace({
         </div>
       )}
 
+      <div className="mb-3">
+        <MultiSortBar
+          options={APPLICANT_SORT_OPTIONS}
+          criteria={sortCriteria}
+          onChange={setSortCriteria}
+          label="Sort applicants"
+        />
+      </div>
+
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead className="border-border text-muted-foreground border-b text-xs">
@@ -316,16 +410,74 @@ export function ApplicantsWorkspace({
                   className="border-input h-4 w-4 rounded"
                 />
               </th>
-              <th className="px-4 py-3 font-bold">Candidate</th>
-              <th className="px-4 py-3 font-bold">Job / Domain</th>
-              <th className="px-4 py-3 font-bold">Exp</th>
-              <th className="px-4 py-3 font-bold">Status</th>
-              <th className="px-4 py-3 font-bold">Applied</th>
+              <th className="px-4 py-3 font-bold">
+                <button
+                  type="button"
+                  onClick={(e) => handleHeaderSort("full_name", "asc", e)}
+                  className="hover:text-foreground inline-flex items-center"
+                  title="Sort by candidate (Shift+click to stack)"
+                >
+                  Candidate{renderSortIndicator("full_name")}
+                </button>
+              </th>
+              <th className="px-4 py-3 font-bold">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={(e) => handleHeaderSort("job", "asc", e)}
+                    className="hover:text-foreground inline-flex items-center"
+                    title="Sort by job title (Shift+click to stack)"
+                  >
+                    Job{renderSortIndicator("job")}
+                  </button>
+                  <span>/</span>
+                  <button
+                    type="button"
+                    onClick={(e) => handleHeaderSort("domain", "asc", e)}
+                    className="hover:text-foreground inline-flex items-center"
+                    title="Sort by domain (Shift+click to stack)"
+                  >
+                    Domain{renderSortIndicator("domain")}
+                  </button>
+                </div>
+              </th>
+              <th className="px-4 py-3 font-bold">
+                <button
+                  type="button"
+                  onClick={(e) =>
+                    handleHeaderSort("experience_years", "desc", e)
+                  }
+                  className="hover:text-foreground inline-flex items-center"
+                  title="Sort by experience (Shift+click to stack)"
+                >
+                  Exp{renderSortIndicator("experience_years")}
+                </button>
+              </th>
+              <th className="px-4 py-3 font-bold">
+                <button
+                  type="button"
+                  onClick={(e) => handleHeaderSort("status", "asc", e)}
+                  className="hover:text-foreground inline-flex items-center"
+                  title="Sort by status (Shift+click to stack)"
+                >
+                  Status{renderSortIndicator("status")}
+                </button>
+              </th>
+              <th className="px-4 py-3 font-bold">
+                <button
+                  type="button"
+                  onClick={(e) => handleHeaderSort("created_at", "desc", e)}
+                  className="hover:text-foreground inline-flex items-center"
+                  title="Sort by applied date (Shift+click to stack)"
+                >
+                  Applied{renderSortIndicator("created_at")}
+                </button>
+              </th>
               <th className="py-3 pl-4 font-bold">Details</th>
             </tr>
           </thead>
           <tbody className="divide-border/70 divide-y">
-            {rows.length === 0 ? (
+            {sortedRows.length === 0 ? (
               <tr>
                 <td
                   colSpan={7}
@@ -335,7 +487,7 @@ export function ApplicantsWorkspace({
                 </td>
               </tr>
             ) : (
-              rows.map((row) => (
+              sortedRows.map((row) => (
                 <tr key={row.id} className="hover:bg-secondary/40">
                   <td className="py-3.5 pr-3">
                     <input

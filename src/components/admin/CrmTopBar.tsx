@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Search } from "lucide-react";
@@ -27,12 +28,39 @@ export function CrmTopBar({
   staffFullName?: string | null;
 }) {
   const pathname = usePathname();
-  const title = getPageTitle(pathname);
+  const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNavigatingTo(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    function onNavStart(e: Event) {
+      const href = (e as CustomEvent<{ href?: string }>).detail?.href;
+      if (href && href !== pathname) {
+        setNavigatingTo(href);
+      }
+    }
+    window.addEventListener("3j:crm-nav-start", onNavStart);
+    return () => window.removeEventListener("3j:crm-nav-start", onNavStart);
+  }, [pathname]);
+
+  const effectivePath = navigatingTo ?? pathname;
+  const isNavigating = Boolean(navigatingTo && navigatingTo !== pathname);
+  const title = getPageTitle(effectivePath);
   const displaySource = staffFullName?.trim() || staffEmail.trim();
   const initial = displaySource.charAt(0).toUpperCase() || "S";
 
   return (
     <header className="border-border bg-background sticky top-0 z-30 hidden h-14 items-center justify-between border-b px-8 md:flex">
+      {isNavigating && (
+        <div
+          aria-hidden="true"
+          className="bg-primary/20 absolute inset-x-0 bottom-0 h-0.5 overflow-hidden"
+        >
+          <div className="bg-primary h-full w-2/3 animate-pulse" />
+        </div>
+      )}
       <p className="text-foreground text-sm font-bold">{title}</p>
 
       <div className="flex items-center gap-3">

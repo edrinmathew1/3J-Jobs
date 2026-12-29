@@ -178,8 +178,16 @@ export function CrmSidebar({
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={true}
                     onClick={() => {
-                      setPendingHref(item.href);
+                      if (item.href !== pathname) {
+                        setPendingHref(item.href);
+                        window.dispatchEvent(
+                          new CustomEvent("3j:crm-nav-start", {
+                            detail: { href: item.href },
+                          })
+                        );
+                      }
                       setMobileOpen(false);
                     }}
                     className={cn(

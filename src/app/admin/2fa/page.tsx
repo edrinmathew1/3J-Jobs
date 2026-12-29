@@ -6,7 +6,10 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 export default async function AdminTwoFactorPage() {
-  const staff = await requireActiveStaff({ allowAal1ForMfaSetup: true });
+  const staff = await requireActiveStaff({
+    allowAal1ForMfaSetup: true,
+    verifyFreshSession: true,
+  });
   if (staff.aal === "aal2") {
     redirect("/admin");
   }

@@ -15,6 +15,8 @@ const mockVerifyTurnstile = vi.fn().mockResolvedValue({ success: true });
 const mockGetUser = vi.fn();
 const mockRevalidatePath = vi.fn();
 
+vi.mock("server-only", () => ({}));
+
 vi.mock("next/cache", () => ({
   revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args),
 }));

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Save } from "lucide-react";
+import { Loader2, Plus, Save, X } from "lucide-react";
+import { createDomainAction } from "@/actions/crm-domains";
 import { createJobAction, updateJobAction } from "@/actions/crm-jobs";
 import { RichTextEditor } from "@/components/admin/RichTextEditor";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,14 @@ interface JobFormProps {
 export function JobForm({ domains, initialJob }: JobFormProps) {
   const router = useRouter();
   const isEditing = Boolean(initialJob);
+
+  const [domainOptions, setDomainOptions] = useState(domains);
+  const [addingDomain, setAddingDomain] = useState(false);
+  const [newDomainName, setNewDomainName] = useState("");
+  const [newDomainSlug, setNewDomainSlug] = useState("");
+  const [newDomainSlugTouched, setNewDomainSlugTouched] = useState(false);
+  const [creatingDomain, setCreatingDomain] = useState(false);
+  const [domainError, setDomainError] = useState<string | null>(null);
 
   const [title, setTitle] = useState(initialJob?.title ?? "");
   const [slug, setSlug] = useState(initialJob?.slug ?? "");
@@ -91,6 +100,42 @@ export function JobForm({ domains, initialJob }: JobFormProps) {
     setTitle(val);
     if (!slugTouched) {
       setSlug(slugifyText(val));
+    }
+  }
+
+  async function handleQuickCreateDomain() {
+    if (!newDomainName.trim()) {
+      setDomainError("Enter a domain name.");
+      return;
+    }
+    setCreatingDomain(true);
+    setDomainError(null);
+    try {
+      const targetSlug = newDomainSlug.trim() || slugifyText(newDomainName);
+      const res = await createDomainAction({
+        name: newDomainName.trim(),
+        slug: targetSlug,
+        isActive: true,
+      });
+      if (!res.ok || !res.domain) {
+        setDomainError(res.message ?? "Could not add domain.");
+        return;
+      }
+      const created = res.domain;
+      setDomainOptions((prev) =>
+        [...prev, { id: created.id, name: created.name }].sort((a, b) =>
+          a.name.localeCompare(b.name)
+        )
+      );
+      setDomainId(created.id);
+      setNewDomainName("");
+      setNewDomainSlug("");
+      setNewDomainSlugTouched(false);
+      setAddingDomain(false);
+    } catch {
+      setDomainError("Could not create domain. Please try again.");
+    } finally {
+      setCreatingDomain(false);
     }
   }
 
@@ -216,19 +261,98 @@ export function JobForm({ domains, initialJob }: JobFormProps) {
           >
             Domain *
           </label>
-          <select
-            id="job-domain"
-            required
-            value={domainId}
-            onChange={(e) => setDomainId(e.target.value)}
-            className="border-input bg-background h-10 w-full rounded-md border px-3 text-sm"
-          >
-            {domains.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-2">
+            <select
+              id="job-domain"
+              required
+              value={domainId}
+              onChange={(e) => setDomainId(e.target.value)}
+              className="border-input bg-background h-10 flex-1 rounded-md border px-3 text-sm"
+            >
+              {domainOptions.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={
+                addingDomain ? "Cancel adding domain" : "Add new domain"
+              }
+              title="Add new domain"
+              onClick={() => {
+                setAddingDomain((prev) => !prev);
+                setDomainError(null);
+              }}
+              className="h-10 w-10 shrink-0 px-0"
+            >
+              {addingDomain ? (
+                <X className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              )}
+            </Button>
+          </div>
+          {addingDomain && (
+            <div className="border-border bg-secondary/40 mt-2 space-y-2 rounded-lg border p-3">
+              {domainError && (
+                <p
+                  role="alert"
+                  className="text-destructive text-xs font-medium"
+                >
+                  {domainError}
+                </p>
+              )}
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={newDomainName}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setNewDomainName(v);
+                    if (!newDomainSlugTouched) {
+                      setNewDomainSlug(slugifyText(v));
+                    }
+                  }}
+                  placeholder="Domain name (e.g. Cybersecurity)"
+                  aria-label="New domain name"
+                  className="border-input bg-background h-9 rounded-md border px-2.5 text-xs"
+                />
+                <input
+                  type="text"
+                  value={newDomainSlug}
+                  onChange={(e) => {
+                    setNewDomainSlugTouched(true);
+                    setNewDomainSlug(e.target.value);
+                  }}
+                  placeholder="domain-slug"
+                  aria-label="New domain slug"
+                  className="border-input bg-background h-9 rounded-md border px-2.5 font-mono text-xs"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setAddingDomain(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={creatingDomain}
+                  onClick={() => void handleQuickCreateDomain()}
+                >
+                  {creatingDomain ? "Adding..." : "Add Domain"}
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
 
         <div>

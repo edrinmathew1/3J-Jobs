@@ -90,6 +90,15 @@ describe("InstallButton", () => {
     const btn = await screen.findByRole("button", { name: /download app/i });
     fireEvent.click(btn);
 
+    const dialog = await screen.findByRole("dialog", {
+      name: /install 3j jobs app/i,
+    });
+    expect(dialog).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /continue & install/i })
+    );
+
     await waitFor(() => {
       expect(promptMock).toHaveBeenCalledTimes(1);
       expect(analyticsListener).toHaveBeenCalledTimes(1);

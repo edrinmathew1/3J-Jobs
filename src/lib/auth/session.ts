@@ -1,8 +1,13 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
+import {
+  buildRemovedNotificationPayload,
+  buildStatusNotificationPayload,
+} from "@/lib/notifications";
 import { escapeIlikePattern } from "@/lib/security/redact";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import type { ApplicationStatus } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -19,7 +24,7 @@ export async function linkGuestApplicationsForVerifiedUser(
   const admin = createSupabaseAdminClient();
   const { data: unlinked, error: findErr } = await admin
     .from("applications")
-    .select("id")
+    .select("id, status, deleted_at, job:jobs(title)")
     .is("user_id", null)
     .ilike("email", escapeIlikePattern(normalizedEmail));
 
@@ -27,7 +32,14 @@ export async function linkGuestApplicationsForVerifiedUser(
     return 0;
   }
 
-  const ids = unlinked.map((row) => row.id);
+  const typedUnlinked = unlinked as unknown as Array<{
+    id: string;
+    status: ApplicationStatus;
+    deleted_at: string | null;
+    job: { title: string } | null;
+  }>;
+
+  const ids = typedUnlinked.map((row) => row.id);
   const { error: updateErr } = await admin
     .from("applications")
     .update({ user_id: userId })
@@ -36,6 +48,31 @@ export async function linkGuestApplicationsForVerifiedUser(
 
   if (updateErr) {
     return 0;
+  }
+
+  try {
+    const payloads = typedUnlinked.map((row) => {
+      const jobTitle = row.job?.title ?? "3J Infotech Role";
+      if (row.deleted_at) {
+        return buildRemovedNotificationPayload({
+          userId,
+          applicationId: row.id,
+          jobTitle,
+        });
+      }
+      return buildStatusNotificationPayload({
+        userId,
+        applicationId: row.id,
+        status: row.status,
+        jobTitle,
+        isInitialSubmission: row.status === "new",
+      });
+    });
+    if (payloads.length > 0) {
+      await admin.from("notifications").insert(payloads);
+    }
+  } catch {
+    // Non-blocking notification backfill.
   }
 
   await admin.from("audit_log").insert({

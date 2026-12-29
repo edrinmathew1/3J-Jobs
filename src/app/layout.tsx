@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { AuthProvider } from "@/components/auth/AuthProvider";
+import { CookieConsentBanner } from "@/components/pwa/CookieConsentBanner";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import "./globals.css";
 
@@ -50,7 +51,10 @@ export default async function RootLayout({
     >
       <body className="bg-background text-foreground min-h-screen font-sans antialiased">
         <ThemeProvider nonce={nonce}>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            {children}
+            <CookieConsentBanner />
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

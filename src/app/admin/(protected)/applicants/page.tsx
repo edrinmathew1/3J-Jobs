@@ -7,6 +7,10 @@ import {
 } from "@/components/admin/ApplicantsWorkspace";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import {
+  getCachedCrmDomains,
+  getCachedCrmJobOptions,
+} from "@/lib/admin/cached-lookups";
 import { isAdminRole, requireActiveStaff } from "@/lib/auth/staff";
 import { sanitizeFilterSearch } from "@/lib/security/redact";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -42,7 +46,7 @@ export default async function AdminApplicantsPage({
   let query = supabase
     .from("applications")
     .select(
-      "id, full_name, email, phone, experience_years, qualification, status, created_at, job:jobs(id, title), domain:domains(id, name)"
+      "id, full_name, email, phone, experience_years, expected_salary, salary_currency, salary_period, qualification, status, created_at, job:jobs(id, title), domain:domains(id, name)"
     )
     .order("created_at", { ascending: false })
     .limit(200);
@@ -76,26 +80,16 @@ export default async function AdminApplicantsPage({
     }
   }
 
-  const [
-    { data: apps },
-    { data: jobs },
-    { data: domains },
-    { count: trashCount },
-  ] = await Promise.all([
-    query,
-    supabase
-      .from("jobs")
-      .select("id, title")
-      .order("title", { ascending: true }),
-    supabase
-      .from("domains")
-      .select("id, name")
-      .order("name", { ascending: true }),
-    supabase
-      .from("applications")
-      .select("id", { count: "exact", head: true })
-      .not("deleted_at", "is", null),
-  ]);
+  const [{ data: apps }, jobs, domains, { count: trashCount }] =
+    await Promise.all([
+      query,
+      getCachedCrmJobOptions(),
+      getCachedCrmDomains(),
+      supabase
+        .from("applications")
+        .select("id", { count: "exact", head: true })
+        .not("deleted_at", "is", null),
+    ]);
 
   const exportParams = new URLSearchParams();
   if (q) exportParams.set("q", q);

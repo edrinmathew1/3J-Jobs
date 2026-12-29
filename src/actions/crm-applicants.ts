@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireActiveStaff } from "@/lib/auth/staff";
+import { notifyApplicationsChangeDeferred } from "@/lib/notifications";
 import { recordAuditLog, recordAuditLogDeferred } from "@/lib/security/audit";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -78,6 +79,12 @@ export async function updateApplicantsStatusAction(input: unknown): Promise<{
     entity: "applications",
     entityId: applicationIds.length === 1 ? applicationIds[0] : "bulk",
     metadata: { count: applicationIds.length, status },
+  });
+
+  notifyApplicationsChangeDeferred({
+    applicationIds,
+    kind: "status",
+    status,
   });
 
   revalidatePath("/admin");
@@ -320,6 +327,11 @@ export async function moveApplicationsToTrashAction(input: unknown): Promise<{
     entity: "applications",
     entityId: applicationIds.length === 1 ? applicationIds[0] : "bulk",
     metadata: { count: applicationIds.length },
+  });
+
+  notifyApplicationsChangeDeferred({
+    applicationIds,
+    kind: "removed",
   });
 
   revalidateApplicationViews();

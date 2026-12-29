@@ -134,9 +134,11 @@ test.describe("3J Infotech Portal & CRM Security E2E", () => {
     expect(createdJob?.id).toBeTruthy();
 
     try {
-      const listRes = await page.goto(`/jobs?q=${encodeURIComponent(title)}`);
+      const listRes = await page.goto(`/jobs?q=${encodeURIComponent(title)}`, {
+        waitUntil: "networkidle",
+      });
       expect(listRes?.status()).toBe(200);
-      await expect(page.getByText(title)).toBeVisible();
+      await expect(page.getByText(title).first()).toBeVisible();
 
       const detailRes = await page.goto(`/jobs/${slug}`);
       expect(detailRes?.status()).toBe(200);
