@@ -144,6 +144,10 @@ export function GlassAuthFlipCard({
       await refreshAuth();
       router.push(res.redirectTo ?? "/account");
       router.refresh();
+    } catch {
+      setLoginError(
+        "Unable to sign in right now. Please verify connection and try again."
+      );
     } finally {
       setLoginLoading(false);
     }
@@ -211,6 +215,10 @@ export function GlassAuthFlipCard({
 
       router.push(res.redirectTo ?? "/verify");
       router.refresh();
+    } catch {
+      setSignupError(
+        "Unable to create account right now. Please verify connection and try again."
+      );
     } finally {
       setSignupLoading(false);
     }

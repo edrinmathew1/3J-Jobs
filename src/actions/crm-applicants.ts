@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { requireActiveStaff } from "@/lib/auth/staff";
-import { recordAuditLog } from "@/lib/security/audit";
+import { recordAuditLog, recordAuditLogDeferred } from "@/lib/security/audit";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { ApplicationStatus } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { z } from "zod";
 import {
+  applicationIdsSchema,
   applicationNoteSchema,
   applicationStatusUpdateSchema,
 } from "@/lib/validation/crm";
@@ -33,6 +34,7 @@ export interface ApplicantDetailData {
   salary_period: string;
   experience_years: number;
   qualification: string;
+  additional_remarks: string | null;
   resume_path: string;
   status: ApplicationStatus;
   consent_at: string;
@@ -70,7 +72,7 @@ export async function updateApplicantsStatusAction(input: unknown): Promise<{
     return { ok: false, message: "Failed to update application status." };
   }
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: staff.userId,
     action: "application_status_changed",
     entity: "applications",
@@ -103,7 +105,7 @@ export async function getApplicantDetailAction(applicationId: string): Promise<{
       supabase
         .from("applications")
         .select(
-          "id, full_name, phone, email, expected_salary, salary_currency, salary_period, experience_years, qualification, resume_path, status, consent_at, created_at, job:jobs(id, title, slug), domain:domains(id, name)"
+          "id, full_name, phone, email, expected_salary, salary_currency, salary_period, experience_years, qualification, additional_remarks, resume_path, status, consent_at, created_at, job:jobs(id, title, slug), domain:domains(id, name)"
         )
         .eq("id", applicationId)
         .maybeSingle(),
@@ -174,7 +176,7 @@ export async function addApplicantNoteAction(input: unknown): Promise<{
     return { ok: false, message: "Could not save internal note." };
   }
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: staff.userId,
     action: "application_note_added",
     entity: "application_notes",
@@ -208,7 +210,7 @@ export async function deleteApplicantNoteAction(noteId: string): Promise<{
     return { ok: false, message: "Unable to delete note." };
   }
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: staff.userId,
     action: "application_note_deleted",
     entity: "application_notes",
@@ -272,5 +274,168 @@ export async function getApplicantResumeUrlAction(
     ok: true,
     signedUrl: data.signedUrl,
     downloadRouteUrl: `/api/admin/resumes/${applicationId}`,
+  };
+}
+
+function revalidateApplicationViews(): void {
+  revalidatePath("/admin");
+  revalidatePath("/admin/applicants");
+  revalidatePath("/admin/jobs");
+  revalidatePath("/my-applications");
+}
+
+export async function moveApplicationsToTrashAction(input: unknown): Promise<{
+  ok: boolean;
+  message?: string;
+}> {
+  try {
+    await assertSameOrigin();
+  } catch {
+    return { ok: false, message: "Invalid request origin." };
+  }
+
+  const staff = await requireActiveStaff();
+  const parsed = applicationIdsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Invalid application selection." };
+  }
+
+  const { applicationIds } = parsed.data;
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("applications")
+    .update({
+      deleted_at: new Date().toISOString(),
+      deleted_by: staff.userId,
+    })
+    .in("id", applicationIds);
+
+  if (error) {
+    return { ok: false, message: "Failed to move application(s) to trash." };
+  }
+
+  recordAuditLogDeferred({
+    actorId: staff.userId,
+    action: "application_moved_to_trash",
+    entity: "applications",
+    entityId: applicationIds.length === 1 ? applicationIds[0] : "bulk",
+    metadata: { count: applicationIds.length },
+  });
+
+  revalidateApplicationViews();
+  return {
+    ok: true,
+    message: `Moved ${applicationIds.length} application(s) to Trash.`,
+  };
+}
+
+export async function restoreApplicationsFromTrashAction(
+  input: unknown
+): Promise<{
+  ok: boolean;
+  message?: string;
+}> {
+  try {
+    await assertSameOrigin();
+  } catch {
+    return { ok: false, message: "Invalid request origin." };
+  }
+
+  const staff = await requireActiveStaff();
+  const parsed = applicationIdsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Invalid application selection." };
+  }
+
+  const { applicationIds } = parsed.data;
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("applications")
+    .update({
+      deleted_at: null,
+      deleted_by: null,
+    })
+    .in("id", applicationIds);
+
+  if (error) {
+    return { ok: false, message: "Failed to restore application(s)." };
+  }
+
+  recordAuditLogDeferred({
+    actorId: staff.userId,
+    action: "application_restored_from_trash",
+    entity: "applications",
+    entityId: applicationIds.length === 1 ? applicationIds[0] : "bulk",
+    metadata: { count: applicationIds.length },
+  });
+
+  revalidateApplicationViews();
+  return {
+    ok: true,
+    message: `Restored ${applicationIds.length} application(s).`,
+  };
+}
+
+export async function permanentlyDeleteApplicationsAction(
+  input: unknown
+): Promise<{
+  ok: boolean;
+  message?: string;
+}> {
+  try {
+    await assertSameOrigin();
+  } catch {
+    return { ok: false, message: "Invalid request origin." };
+  }
+
+  const staff = await requireActiveStaff({ minRole: "admin" });
+  const parsed = applicationIdsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Invalid application selection." };
+  }
+
+  const { applicationIds } = parsed.data;
+  const admin = createSupabaseAdminClient();
+
+  const { data: targets } = await admin
+    .from("applications")
+    .select("id, resume_path")
+    .in("id", applicationIds);
+
+  const resumePaths = (targets ?? [])
+    .map((r) => r.resume_path)
+    .filter((p): p is string => Boolean(p && p.length > 0));
+
+  if (resumePaths.length > 0) {
+    await admin.storage.from("resumes").remove(resumePaths);
+  }
+
+  const { error } = await admin
+    .from("applications")
+    .delete()
+    .in("id", applicationIds);
+
+  if (error) {
+    return {
+      ok: false,
+      message: "Failed to permanently delete application(s).",
+    };
+  }
+
+  await recordAuditLog({
+    actorId: staff.userId,
+    action: "application_permanently_deleted",
+    entity: "applications",
+    entityId: applicationIds.length === 1 ? applicationIds[0] : "bulk",
+    metadata: {
+      count: applicationIds.length,
+      resumes_removed: resumePaths.length,
+    },
+  });
+
+  revalidateApplicationViews();
+  return {
+    ok: true,
+    message: `Permanently deleted ${applicationIds.length} application(s).`,
   };
 }

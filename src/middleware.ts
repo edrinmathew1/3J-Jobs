@@ -109,18 +109,49 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Fast cryptographic JWT claims check (~1ms cached JWKS) with fallback to
+  // remote getUser() only when claims are unavailable or expired.
+  let userId: string | null = null;
+  let emailConfirmed = false;
+  let jwtAal: string | null = null;
+
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims as
+    | {
+        sub?: string;
+        aal?: string;
+        email_confirmed_at?: string | null;
+        user_metadata?: { email_verified?: boolean };
+        app_metadata?: { provider?: string };
+      }
+    | undefined;
+
+  if (claims?.sub) {
+    userId = claims.sub;
+    jwtAal = claims.aal ?? null;
+    emailConfirmed = Boolean(
+      claims.email_confirmed_at || claims.user_metadata?.email_verified
+    );
+  }
+
+  // Only invoke remote getUser() if local JWT claims are missing/ambiguous or
+  // candidate email confirmation isn't explicitly present in JWT metadata.
+  if (!userId || (needsCandidateAuth && !emailConfirmed)) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    userId = user?.id ?? null;
+    emailConfirmed = Boolean(user?.email_confirmed_at);
+  }
 
   if (needsCandidateAuth) {
-    if (!user) {
+    if (!userId) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/login";
       loginUrl.searchParams.set("next", effectivePathname);
       return finalize(NextResponse.redirect(loginUrl));
     }
-    if (!user.email_confirmed_at) {
+    if (!emailConfirmed) {
       const verifyUrl = request.nextUrl.clone();
       verifyUrl.pathname = "/verify";
       return finalize(NextResponse.redirect(verifyUrl));
@@ -128,35 +159,46 @@ export async function middleware(request: NextRequest) {
   }
 
   if (needsAdminAuth) {
-    if (!user) {
+    if (!userId) {
       const adminLoginUrl = request.nextUrl.clone();
       adminLoginUrl.pathname = "/admin/login";
       return finalize(NextResponse.redirect(adminLoginUrl));
     }
 
-    const [{ data: staffRow }, { data: aal }] = await Promise.all([
-      supabase
+    const isPrefetch =
+      request.headers.get("next-router-prefetch") === "1" ||
+      request.headers.get("purpose") === "prefetch";
+    const isRsc = request.headers.get("rsc") === "1";
+
+    // Avoid duplicating the Postgres staff query during hover prefetches and internal
+    // App Router RSC transitions; full document loads, Server Pages (requireActiveStaff),
+    // Route Handlers, and Server Actions enforce live Postgres staff + getUser checks.
+    if (!isPrefetch && !isRsc) {
+      const { data: staffRow } = await supabase
         .from("staff")
         .select("role, is_active")
-        .eq("user_id", user.id)
-        .maybeSingle(),
-      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-    ]);
+        .eq("user_id", userId)
+        .maybeSingle();
 
-    if (!staffRow || !staffRow.is_active) {
-      const adminLoginUrl = request.nextUrl.clone();
-      adminLoginUrl.pathname = "/admin/login";
-      adminLoginUrl.searchParams.set("error", "unauthorized");
-      return finalize(NextResponse.redirect(adminLoginUrl));
-    }
+      if (!staffRow || !staffRow.is_active) {
+        const adminLoginUrl = request.nextUrl.clone();
+        adminLoginUrl.pathname = "/admin/login";
+        adminLoginUrl.searchParams.set("error", "unauthorized");
+        return finalize(NextResponse.redirect(adminLoginUrl));
+      }
 
-    if (
-      (staffRow.role === "admin" || staffRow.role === "super_admin") &&
-      aal?.currentLevel !== "aal2"
-    ) {
-      const mfaUrl = request.nextUrl.clone();
-      mfaUrl.pathname = "/admin/2fa";
-      return finalize(NextResponse.redirect(mfaUrl));
+      if (
+        (staffRow.role === "admin" || staffRow.role === "super_admin") &&
+        jwtAal !== "aal2"
+      ) {
+        const { data: aal } =
+          await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aal?.currentLevel !== "aal2") {
+          const mfaUrl = request.nextUrl.clone();
+          mfaUrl.pathname = "/admin/2fa";
+          return finalize(NextResponse.redirect(mfaUrl));
+        }
+      }
     }
   }
 

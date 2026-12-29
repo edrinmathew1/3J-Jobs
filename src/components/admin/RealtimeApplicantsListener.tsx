@@ -15,6 +15,14 @@ export function RealtimeApplicantsListener() {
     let channel: ReturnType<
       ReturnType<typeof createSupabaseBrowserClient>["channel"]
     > | null = null;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        router.refresh();
+      }, 350);
+    };
 
     try {
       const supabase = createSupabaseBrowserClient();
@@ -22,10 +30,13 @@ export function RealtimeApplicantsListener() {
         .channel("crm-applications-realtime")
         .on(
           "postgres_changes",
-          { event: "*", schema: "public", table: "applications" },
-          () => {
-            router.refresh();
-          }
+          { event: "INSERT", schema: "public", table: "applications" },
+          scheduleRefresh
+        )
+        .on(
+          "postgres_changes",
+          { event: "DELETE", schema: "public", table: "applications" },
+          scheduleRefresh
         )
         .subscribe();
     } catch {
@@ -33,6 +44,7 @@ export function RealtimeApplicantsListener() {
     }
 
     return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
       if (channel) {
         void channel.unsubscribe();
       }

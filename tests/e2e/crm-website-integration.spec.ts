@@ -240,7 +240,7 @@ test.describe("CRM <-> Website Full Bidirectional Integration & Analytics", () =
       );
       await stageSelect.selectOption("shortlisted");
       await crmPage.waitForTimeout(800);
-      await crmPage.reload();
+      await crmPage.reload({ waitUntil: "networkidle" });
 
       const reviewText = await kpiSection
         .locator("div")
@@ -251,14 +251,14 @@ test.describe("CRM <-> Website Full Bidirectional Integration & Analytics", () =
 
       // Check analytics date range tabs (7d & all) respond cleanly
       await crmPage.getByRole("link", { name: "Last 7 days" }).click();
-      await expect(crmPage).toHaveURL(/range=7d/);
+      await expect(crmPage).toHaveURL(/range=7d/, { timeout: 15_000 });
 
       // 6. Verify Applicants Workspace Drawer, Note, and Secure Resume Download
       await crmPage.goto(
         `/admin/applicants?q=${encodeURIComponent(candidateEmail)}`
       );
       await crmPage
-        .getByRole("button", { name: "Ananya Loop Candidate" })
+        .getByRole("button", { name: "Ananya Loop Candidate", exact: true })
         .click();
       const drawer = crmPage.getByRole("dialog", { name: "Applicant details" });
       await expect(drawer).toBeVisible();
@@ -280,6 +280,31 @@ test.describe("CRM <-> Website Full Bidirectional Integration & Analytics", () =
         "attachment"
       );
       expect(downloadRes.headers()["x-content-type-options"]).toBe("nosniff");
+
+      // 6b. Move to Trash -> verify hidden from Active -> Restore from Trash
+      await drawer.getByRole("button", { name: "Move to Trash" }).click();
+      await expect(drawer).toBeHidden({ timeout: 10_000 });
+      await expect(
+        crmPage.getByRole("button", {
+          name: "Ananya Loop Candidate",
+          exact: true,
+        })
+      ).toHaveCount(0);
+
+      await crmPage.getByRole("link", { name: /Trash \(/ }).click();
+      await expect(
+        crmPage.getByRole("button", {
+          name: "Ananya Loop Candidate",
+          exact: true,
+        })
+      ).toBeVisible({ timeout: 15_000 });
+      await crmPage.getByRole("button", { name: "Restore" }).first().click();
+      await expect(
+        crmPage.getByRole("button", {
+          name: "Ananya Loop Candidate",
+          exact: true,
+        })
+      ).toHaveCount(0);
 
       // 7. Close the job in CRM -> verify Website /apply blocks further submissions
       await crmPage.goto(`/admin/jobs?q=${encodeURIComponent(jobTitle)}`);

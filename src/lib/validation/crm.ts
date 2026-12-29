@@ -105,6 +105,10 @@ export const applicationStatusUpdateSchema = z.object({
   status: z.enum(APPLICATION_STATUSES),
 });
 
+export const applicationIdsSchema = z.object({
+  applicationIds: z.array(z.string().uuid()).min(1).max(100),
+});
+
 export const applicationNoteSchema = z.object({
   applicationId: z.string().uuid(),
   note: z.string().trim().min(1, "Note cannot be empty.").max(4000),

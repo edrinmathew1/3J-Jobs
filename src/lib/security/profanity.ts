@@ -43,9 +43,8 @@ function buildTermPattern(term: string): RegExp {
   return new RegExp(`\\b${body}\\b`, "gi");
 }
 
-const TERM_PATTERNS: readonly RegExp[] = INAPPROPRIATE_TERMS.map(
-  buildTermPattern
-);
+const TERM_PATTERNS: readonly RegExp[] =
+  INAPPROPRIATE_TERMS.map(buildTermPattern);
 
 export interface RedactionResult {
   text: string;

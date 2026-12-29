@@ -10,6 +10,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 const updateStatusMock = vi.fn(async () => ({ ok: true }));
+const moveTrashMock = vi.fn(async () => ({ ok: true }));
+const restoreTrashMock = vi.fn(async () => ({ ok: true }));
+const permDeleteMock = vi.fn(async () => ({ ok: true }));
 const getDetailMock = vi.fn(async () => ({
   ok: true,
   data: {
@@ -22,6 +25,7 @@ const getDetailMock = vi.fn(async () => ({
     salary_period: "year",
     experience_years: 4,
     qualification: "B.Tech",
+    additional_remarks: "Available within 15 days.",
     resume_path: "guest-1/uuid.pdf",
     status: "new" as const,
     consent_at: "2026-12-20T10:00:00Z",
@@ -43,6 +47,12 @@ vi.mock("@/actions/crm-applicants", () => ({
     ok: true,
     signedUrl: "https://example.supabase.co/signed",
   })),
+  moveApplicationsToTrashAction: (...args: unknown[]) =>
+    moveTrashMock(...(args as [])),
+  restoreApplicationsFromTrashAction: (...args: unknown[]) =>
+    restoreTrashMock(...(args as [])),
+  permanentlyDeleteApplicationsAction: (...args: unknown[]) =>
+    permDeleteMock(...(args as [])),
 }));
 
 const rows: ApplicantListRow[] = [
@@ -77,5 +87,28 @@ describe("ApplicantsWorkspace", () => {
       ).toBeInTheDocument()
     );
     expect(screen.getByText("B.Tech")).toBeInTheDocument();
+    expect(screen.getByText("Available within 15 days.")).toBeInTheDocument();
+  });
+
+  it("moves an application to trash and supports restoring or permanently deleting from trash", async () => {
+    render(<ApplicantsWorkspace initialRows={rows} view="active" />);
+    fireEvent.click(screen.getByLabelText("Move Ananya Krishnan to trash"));
+    await waitFor(() =>
+      expect(moveTrashMock).toHaveBeenCalledWith({ applicationIds: ["app-1"] })
+    );
+
+    render(
+      <ApplicantsWorkspace
+        initialRows={rows}
+        view="trash"
+        canPermanentDelete={true}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    await waitFor(() =>
+      expect(restoreTrashMock).toHaveBeenCalledWith({
+        applicationIds: ["app-1"],
+      })
+    );
   });
 });

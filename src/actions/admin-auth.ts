@@ -2,7 +2,8 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { recordAuditLog } from "@/lib/security/audit";
+import { getPublicEnv } from "@/lib/env";
+import { recordAuditLog, recordAuditLogDeferred } from "@/lib/security/audit";
 import { assertSameOrigin, getClientIp } from "@/lib/security/origin";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
@@ -41,12 +42,12 @@ export async function staffSignInAction(
   const [ipLimit, acctLimit] = await Promise.all([
     checkRateLimit({
       key: `crm:signin:ip:${ip}`,
-      limit: 8,
+      limit: 15,
       windowSeconds: 900,
     }),
     checkRateLimit({
       key: `crm:signin:acct:${email}`,
-      limit: 5,
+      limit: 8,
       windowSeconds: 900,
     }),
   ]);
@@ -76,6 +77,15 @@ export async function staffSignInAction(
     }
   }
 
+  const env = getPublicEnv();
+  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return {
+      ok: false,
+      message:
+        "Server configuration error: Supabase environment variables are not set on this deployment.",
+    };
+  }
+
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
@@ -98,11 +108,14 @@ export async function staffSignInAction(
     };
   }
 
-  const { data: staffRow } = await supabase
-    .from("staff")
-    .select("id, role, is_active")
-    .eq("user_id", data.user.id)
-    .maybeSingle();
+  const [{ data: staffRow }, { data: aal }] = await Promise.all([
+    supabase
+      .from("staff")
+      .select("id, role, is_active")
+      .eq("user_id", data.user.id)
+      .maybeSingle(),
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+  ]);
 
   if (!staffRow || !staffRow.is_active) {
     await supabase.auth.signOut();
@@ -114,7 +127,7 @@ export async function staffSignInAction(
 
   cookieStore.delete(ADMIN_FAIL_COOKIE);
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: data.user.id,
     action: "staff_login",
     entity: "staff",
@@ -122,8 +135,6 @@ export async function staffSignInAction(
     metadata: { role: staffRow.role },
   });
 
-  const { data: aal } =
-    await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   const needsMfa =
     (staffRow.role === "admin" || staffRow.role === "super_admin") &&
     aal?.currentLevel !== "aal2";
@@ -169,7 +180,7 @@ export async function verifyTwoFactorCodeAction(
     };
   }
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: user.id,
     action: "staff_2fa_verified",
     entity: "staff",

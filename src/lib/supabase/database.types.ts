@@ -250,6 +250,8 @@ export interface Database {
           additional_remarks: string | null;
           status: ApplicationStatus;
           consent_at: string;
+          deleted_at: string | null;
+          deleted_by: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -270,6 +272,8 @@ export interface Database {
           additional_remarks?: string | null;
           status?: ApplicationStatus;
           consent_at: string;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -290,6 +294,8 @@ export interface Database {
           additional_remarks?: string | null;
           status?: ApplicationStatus;
           consent_at?: string;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
           created_at?: string;
           updated_at?: string;
         };

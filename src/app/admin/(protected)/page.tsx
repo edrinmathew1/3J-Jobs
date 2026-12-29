@@ -56,6 +56,7 @@ export default async function AdminDashboardPage({
       .select(
         "id, job_id, full_name, email, experience_years, qualification, status, created_at, job:jobs(id, title), domain:domains(id, name)"
       )
+      .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(500),
   ]);
