@@ -34,15 +34,21 @@ export function TwoFactorForm({
 
     setVerifying(true);
     setError(null);
+    let navigating = false;
     try {
       const res = await verifyTwoFactorCodeAction(factorId, code);
       if (!res.ok) {
         setError(res.message ?? "Verification failed.");
         return;
       }
-      router.push(res.redirectTo ?? "/admin");
+      navigating = true;
+      router.replace(res.redirectTo ?? "/admin");
+    } catch {
+      setError("Unable to verify 2FA right now. Please try again.");
     } finally {
-      setVerifying(false);
+      if (!navigating) {
+        setVerifying(false);
+      }
     }
   }
 

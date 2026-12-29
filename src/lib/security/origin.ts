@@ -64,6 +64,14 @@ export async function assertSameOrigin(): Promise<void> {
   if (requestHost) {
     allowedHosts.add(requestHost);
   }
+  const forwardedHost = hdrs
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  if (forwardedHost) {
+    allowedHosts.add(forwardedHost);
+  }
 
   if (
     process.env.NODE_ENV !== "production" &&

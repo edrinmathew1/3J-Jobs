@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireActiveStaff } from "@/lib/auth/staff";
-import { recordAuditLog } from "@/lib/security/audit";
+import { recordAuditLog, recordAuditLogDeferred } from "@/lib/security/audit";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { ApplicationStatus } from "@/lib/supabase/database.types";
@@ -72,7 +72,7 @@ export async function updateApplicantsStatusAction(input: unknown): Promise<{
     return { ok: false, message: "Failed to update application status." };
   }
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: staff.userId,
     action: "application_status_changed",
     entity: "applications",
@@ -176,7 +176,7 @@ export async function addApplicantNoteAction(input: unknown): Promise<{
     return { ok: false, message: "Could not save internal note." };
   }
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: staff.userId,
     action: "application_note_added",
     entity: "application_notes",
@@ -210,7 +210,7 @@ export async function deleteApplicantNoteAction(noteId: string): Promise<{
     return { ok: false, message: "Unable to delete note." };
   }
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: staff.userId,
     action: "application_note_deleted",
     entity: "application_notes",
@@ -314,7 +314,7 @@ export async function moveApplicationsToTrashAction(input: unknown): Promise<{
     return { ok: false, message: "Failed to move application(s) to trash." };
   }
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: staff.userId,
     action: "application_moved_to_trash",
     entity: "applications",
@@ -361,7 +361,7 @@ export async function restoreApplicationsFromTrashAction(
     return { ok: false, message: "Failed to restore application(s)." };
   }
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: staff.userId,
     action: "application_restored_from_trash",
     entity: "applications",

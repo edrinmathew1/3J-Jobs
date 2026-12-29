@@ -95,6 +95,15 @@ export async function signInAction(
     }
   }
 
+  const env = getPublicEnv();
+  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return {
+      ok: false,
+      message:
+        "Server configuration error: Supabase environment variables are missing.",
+    };
+  }
+
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
@@ -203,6 +212,13 @@ export async function signUpAction(input: unknown): Promise<AuthActionResult> {
   }
 
   const env = getPublicEnv();
+  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return {
+      ok: false,
+      message:
+        "Server configuration error: Supabase environment variables are missing.",
+    };
+  }
   const normalizedPhone = normalizePhoneNumber(phone);
   const consentAt = new Date().toISOString();
   const callbackUrl = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/auth/callback?verified=1&next=/`;
@@ -297,7 +313,15 @@ export async function forgotPasswordAction(
   }
 
   const env = getPublicEnv();
+  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return {
+      ok: false,
+      message:
+        "Server configuration error: Supabase environment variables are missing.",
+    };
+  }
   const redirectTo = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/auth/callback?next=/reset-password`;
+
   const supabase = await createSupabaseServerClient();
   await supabase.auth.resetPasswordForEmail(email, { redirectTo });
 
@@ -324,6 +348,15 @@ export async function resetPasswordAction(
       ok: false,
       message: "Please fix the highlighted fields.",
       fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const env = getPublicEnv();
+  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return {
+      ok: false,
+      message:
+        "Server configuration error: Supabase environment variables are missing.",
     };
   }
 
@@ -382,6 +415,14 @@ export async function resendVerificationAction(
   }
 
   const env = getPublicEnv();
+  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    return {
+      ok: false,
+      message:
+        "Server configuration error: Supabase environment variables are missing.",
+    };
+  }
+
   const supabase = await createSupabaseServerClient();
   await supabase.auth.resend({
     type: "signup",
@@ -400,6 +441,11 @@ export async function resendVerificationAction(
 
 export async function signOutAction(): Promise<void> {
   await assertSameOrigin();
+  const env = getPublicEnv();
+  if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    redirect("/");
+  }
+
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut();
   redirect("/");

@@ -29,6 +29,7 @@ function StaffLoginForm() {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    let navigating = false;
 
     try {
       const res = await staffSignInAction({
@@ -45,9 +46,16 @@ function StaffLoginForm() {
         return;
       }
 
-      router.push(res.redirectTo ?? "/admin");
+      navigating = true;
+      router.replace(res.redirectTo ?? "/admin");
+    } catch {
+      setError(
+        "Unable to sign in right now. Please check connection and server configuration."
+      );
     } finally {
-      setLoading(false);
+      if (!navigating) {
+        setLoading(false);
+      }
     }
   }
 

@@ -2,7 +2,7 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 import { requireActiveStaff } from "@/lib/auth/staff";
-import { recordAuditLog } from "@/lib/security/audit";
+import { recordAuditLogDeferred } from "@/lib/security/audit";
 import { assertSameOrigin } from "@/lib/security/origin";
 import { sanitizeJobHtml } from "@/lib/security/sanitize-html";
 import type { JobStatus } from "@/lib/supabase/database.types";
@@ -94,7 +94,7 @@ export async function createJobAction(
     };
   }
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: staff.userId,
     action: "job_created",
     entity: "jobs",
@@ -181,7 +181,7 @@ export async function updateJobAction(
     };
   }
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: staff.userId,
     action: "job_updated",
     entity: "jobs",
@@ -241,7 +241,7 @@ export async function setJobStatusAction(
     return { ok: false, message: "Unable to change job status." };
   }
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: staff.userId,
     action: "job_status_changed",
     entity: "jobs",
@@ -312,7 +312,7 @@ export async function duplicateJobAction(
     return { ok: false, message: "Failed to duplicate job." };
   }
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: staff.userId,
     action: "job_duplicated",
     entity: "jobs",
@@ -354,7 +354,7 @@ export async function deleteJobAction(jobId: string): Promise<CrmActionResult> {
     };
   }
 
-  await recordAuditLog({
+  recordAuditLogDeferred({
     actorId: staff.userId,
     action: "job_deleted",
     entity: "jobs",
