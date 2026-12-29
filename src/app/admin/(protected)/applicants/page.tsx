@@ -7,7 +7,7 @@ import {
 } from "@/components/admin/ApplicantsWorkspace";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { requireActiveStaff } from "@/lib/auth/staff";
+import { isAdminRole, requireActiveStaff } from "@/lib/auth/staff";
 import { sanitizeFilterSearch } from "@/lib/security/redact";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { APPLICATION_STATUSES } from "@/lib/validation/crm";
@@ -25,8 +25,9 @@ export default async function AdminApplicantsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireActiveStaff();
+  const staff = await requireActiveStaff();
   const params = await searchParams;
+  const view = params.view === "trash" ? "trash" : "active";
   const q = typeof params.q === "string" ? params.q.trim() : "";
   const jobId = typeof params.jobId === "string" ? params.jobId.trim() : "";
   const domainId =
@@ -45,6 +46,12 @@ export default async function AdminApplicantsPage({
     )
     .order("created_at", { ascending: false })
     .limit(200);
+
+  if (view === "trash") {
+    query = query.not("deleted_at", "is", null);
+  } else {
+    query = query.is("deleted_at", null);
+  }
 
   if (jobId && uuidSchema.safeParse(jobId).success) {
     query = query.eq("job_id", jobId);
@@ -69,19 +76,26 @@ export default async function AdminApplicantsPage({
     }
   }
 
-  const [{ data: apps }, { data: jobs }, { data: domains }] = await Promise.all(
-    [
-      query,
-      supabase
-        .from("jobs")
-        .select("id, title")
-        .order("title", { ascending: true }),
-      supabase
-        .from("domains")
-        .select("id, name")
-        .order("name", { ascending: true }),
-    ]
-  );
+  const [
+    { data: apps },
+    { data: jobs },
+    { data: domains },
+    { count: trashCount },
+  ] = await Promise.all([
+    query,
+    supabase
+      .from("jobs")
+      .select("id, title")
+      .order("title", { ascending: true }),
+    supabase
+      .from("domains")
+      .select("id, name")
+      .order("name", { ascending: true }),
+    supabase
+      .from("applications")
+      .select("id", { count: "exact", head: true })
+      .not("deleted_at", "is", null),
+  ]);
 
   const exportParams = new URLSearchParams();
   if (q) exportParams.set("q", q);
@@ -111,11 +125,35 @@ export default async function AdminApplicantsPage({
         </a>
       </div>
 
+      <div className="border-border flex items-center gap-2 border-b pb-3">
+        <Link
+          href="/admin/applicants"
+          className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+            view === "active"
+              ? "bg-secondary text-primary"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Active Applicants
+        </Link>
+        <Link
+          href="/admin/applicants?view=trash"
+          className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+            view === "trash"
+              ? "bg-secondary text-primary"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Trash ({trashCount ?? 0})
+        </Link>
+      </div>
+
       <form
         method="GET"
         action="/admin/applicants"
-        className="border-border grid gap-3 border-y py-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="border-border grid gap-3 border-b pb-4 sm:grid-cols-2 lg:grid-cols-4"
       >
+        {view === "trash" && <input type="hidden" name="view" value="trash" />}
         <input
           type="search"
           name="q"
@@ -207,6 +245,8 @@ export default async function AdminApplicantsPage({
 
       <ApplicantsWorkspace
         initialRows={(apps ?? []) as unknown as ApplicantListRow[]}
+        view={view}
+        canPermanentDelete={isAdminRole(staff.role)}
       />
     </div>
   );

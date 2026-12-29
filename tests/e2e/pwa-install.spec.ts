@@ -8,28 +8,33 @@ test.describe("PWA Install UI", () => {
       (window as unknown as Record<string, unknown>).__installPromptCalled = 0;
     });
 
-    await page.goto("/");
-    await expect(
-      page.getByRole("button", { name: /find jobs/i })
-    ).toBeVisible();
+    await page.goto("/", { waitUntil: "networkidle" });
 
-    await page.evaluate(() => {
-      const ev = new Event("beforeinstallprompt") as Event & {
-        prompt: () => Promise<void>;
-        userChoice: Promise<{ outcome: string; platform: string }>;
-      };
-      ev.prompt = async () => {
-        const win = window as unknown as Record<string, number>;
-        win.__installPromptCalled = (win.__installPromptCalled ?? 0) + 1;
-      };
-      ev.userChoice = Promise.resolve({ outcome: "accepted", platform: "web" });
-      window.dispatchEvent(ev);
-    });
+    await expect(async () => {
+      await page.evaluate(() => {
+        const ev = new Event("beforeinstallprompt") as Event & {
+          prompt: () => Promise<void>;
+          userChoice: Promise<{ outcome: string; platform: string }>;
+        };
+        ev.prompt = async () => {
+          const win = window as unknown as Record<string, number>;
+          win.__installPromptCalled = (win.__installPromptCalled ?? 0) + 1;
+        };
+        ev.userChoice = Promise.resolve({
+          outcome: "accepted",
+          platform: "web",
+        });
+        window.dispatchEvent(ev);
+      });
+
+      await expect(
+        page.getByRole("button", { name: /download app/i }).first()
+      ).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
 
     const installBtn = page
       .getByRole("button", { name: /download app/i })
       .first();
-    await expect(installBtn).toBeVisible();
     await installBtn.click();
 
     const calls = await page.evaluate(

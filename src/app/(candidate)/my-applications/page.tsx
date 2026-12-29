@@ -50,6 +50,7 @@ export default async function MyApplicationsPage() {
       "id, status, created_at, experience_years, expected_salary, salary_currency, salary_period, job:jobs(title, slug, location), domain:domains(name)"
     )
     .eq("user_id", user.id)
+    .is("deleted_at", null)
     .order("created_at", { ascending: false });
 
   const items = (applications ?? []) as unknown as Array<{

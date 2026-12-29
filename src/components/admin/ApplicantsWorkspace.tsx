@@ -8,6 +8,7 @@ import {
   FileText,
   Loader2,
   MessageSquarePlus,
+  RotateCcw,
   Trash2,
   X,
 } from "lucide-react";
@@ -16,6 +17,9 @@ import {
   deleteApplicantNoteAction,
   getApplicantDetailAction,
   getApplicantResumeUrlAction,
+  moveApplicationsToTrashAction,
+  permanentlyDeleteApplicationsAction,
+  restoreApplicationsFromTrashAction,
   updateApplicantsStatusAction,
   type ApplicantDetailData,
 } from "@/actions/crm-applicants";
@@ -39,14 +43,21 @@ export interface ApplicantListRow {
 
 interface ApplicantsWorkspaceProps {
   initialRows: ApplicantListRow[];
+  view?: "active" | "trash";
+  canPermanentDelete?: boolean;
 }
 
-export function ApplicantsWorkspace({ initialRows }: ApplicantsWorkspaceProps) {
+export function ApplicantsWorkspace({
+  initialRows,
+  view = "active",
+  canPermanentDelete = false,
+}: ApplicantsWorkspaceProps) {
   const router = useRouter();
   const [rows, setRows] = useState<ApplicantListRow[]>(initialRows);
 
   useEffect(() => {
     setRows(initialRows);
+    setSelectedIds([]);
   }, [initialRows]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkStatus, setBulkStatus] = useState<ApplicationStatus>("reviewed");
@@ -107,6 +118,54 @@ export function ApplicantsWorkspace({ initialRows }: ApplicantsWorkspaceProps) {
     } finally {
       setBulkSaving(false);
     }
+  }
+
+  async function runRowRemovalMutation(
+    ids: string[],
+    actionFn: (input: {
+      applicationIds: string[];
+    }) => Promise<{ ok: boolean; message?: string }>
+  ) {
+    if (ids.length === 0) return;
+    const prevRows = rows;
+    setRows((curr) => curr.filter((r) => !ids.includes(r.id)));
+    setSelectedIds((curr) => curr.filter((id) => !ids.includes(id)));
+    if (detail && ids.includes(detail.id)) {
+      setDrawerOpen(false);
+      setDetail(null);
+    }
+
+    setBulkSaving(true);
+    try {
+      const res = await actionFn({ applicationIds: ids });
+      if (!res.ok) {
+        setRows(prevRows);
+        window.alert(res.message ?? "Action failed.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setBulkSaving(false);
+    }
+  }
+
+  async function handleMoveToTrash(ids: string[]) {
+    await runRowRemovalMutation(ids, moveApplicationsToTrashAction);
+  }
+
+  async function handleRestore(ids: string[]) {
+    await runRowRemovalMutation(ids, restoreApplicationsFromTrashAction);
+  }
+
+  async function handlePermanentDelete(ids: string[]) {
+    if (
+      !window.confirm(
+        `Permanently delete ${ids.length} application(s) and their resume file(s)? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    await runRowRemovalMutation(ids, permanentlyDeleteApplicationsAction);
   }
 
   async function openDrawer(applicationId: string) {
@@ -178,29 +237,68 @@ export function ApplicantsWorkspace({ initialRows }: ApplicantsWorkspaceProps) {
           <span className="text-brand-navy dark:text-foreground text-sm font-semibold">
             {selectedIds.length} applicant(s) selected
           </span>
-          <div className="flex items-center gap-2">
-            <select
-              aria-label="Bulk status"
-              value={bulkStatus}
-              onChange={(e) =>
-                setBulkStatus(e.target.value as ApplicationStatus)
-              }
-              className="border-input bg-background h-9 rounded-md border px-2.5 text-sm capitalize"
-            >
-              {APPLICATION_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-            <Button
-              type="button"
-              size="sm"
-              disabled={bulkSaving}
-              onClick={() => handleStatusChange(selectedIds, bulkStatus)}
-            >
-              {bulkSaving ? "Updating..." : "Apply Bulk Status"}
-            </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {view === "active" ? (
+              <>
+                <select
+                  aria-label="Bulk status"
+                  value={bulkStatus}
+                  onChange={(e) =>
+                    setBulkStatus(e.target.value as ApplicationStatus)
+                  }
+                  className="border-input bg-background h-9 rounded-md border px-2.5 text-sm capitalize"
+                >
+                  {APPLICATION_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={bulkSaving}
+                  onClick={() => handleStatusChange(selectedIds, bulkStatus)}
+                >
+                  {bulkSaving ? "Updating..." : "Apply Bulk Status"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={bulkSaving}
+                  onClick={() => void handleMoveToTrash(selectedIds)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Move to Trash
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={bulkSaving}
+                  onClick={() => void handleRestore(selectedIds)}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Restore Selected
+                </Button>
+                {canPermanentDelete && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={bulkSaving}
+                    onClick={() => void handlePermanentDelete(selectedIds)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Delete Forever
+                  </Button>
+                )}
+              </>
+            )}
           </div>
         </div>
       )}
@@ -292,14 +390,63 @@ export function ApplicantsWorkspace({ initialRows }: ApplicantsWorkspaceProps) {
                     {new Date(row.created_at).toLocaleDateString("en-IN")}
                   </td>
                   <td className="py-3.5 pl-4">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => void openDrawer(row.id)}
-                    >
-                      Review
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void openDrawer(row.id)}
+                      >
+                        Review
+                      </Button>
+                      {view === "active" ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={bulkSaving}
+                          aria-label={`Move ${row.full_name} to trash`}
+                          title="Move to trash"
+                          onClick={() => void handleMoveToTrash([row.id])}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      ) : (
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={bulkSaving}
+                            onClick={() => void handleRestore([row.id])}
+                          >
+                            <RotateCcw
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            Restore
+                          </Button>
+                          {canPermanentDelete && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={bulkSaving}
+                              className="text-destructive hover:text-destructive"
+                              aria-label={`Delete ${row.full_name} forever`}
+                              onClick={() =>
+                                void handlePermanentDelete([row.id])
+                              }
+                            >
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))
@@ -311,7 +458,7 @@ export function ApplicantsWorkspace({ initialRows }: ApplicantsWorkspaceProps) {
       {/* Slide-over Applicant Detail Drawer */}
       {drawerOpen && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex justify-end bg-black/45"
           role="dialog"
           aria-modal="true"
           aria-label="Applicant details"
@@ -328,15 +475,55 @@ export function ApplicantsWorkspace({ initialRows }: ApplicantsWorkspaceProps) {
                   </p>
                 )}
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Close drawer"
-                onClick={() => setDrawerOpen(false)}
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </Button>
+              <div className="flex items-center gap-1.5">
+                {detail && view === "active" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={bulkSaving}
+                    onClick={() => void handleMoveToTrash([detail.id])}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Move to Trash
+                  </Button>
+                )}
+                {detail && view === "trash" && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={bulkSaving}
+                      onClick={() => void handleRestore([detail.id])}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Restore
+                    </Button>
+                    {canPermanentDelete && (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        disabled={bulkSaving}
+                        onClick={() => void handlePermanentDelete([detail.id])}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Delete Forever
+                      </Button>
+                    )}
+                  </>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Close drawer"
+                  onClick={() => setDrawerOpen(false)}
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </Button>
+              </div>
             </div>
 
             {drawerLoading ? (

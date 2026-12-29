@@ -32,7 +32,7 @@ export function CrmTopBar({
   const initial = displaySource.charAt(0).toUpperCase() || "S";
 
   return (
-    <header className="border-border bg-background/90 sticky top-0 z-30 hidden h-14 items-center justify-between border-b px-8 backdrop-blur md:flex">
+    <header className="border-border bg-background sticky top-0 z-30 hidden h-14 items-center justify-between border-b px-8 md:flex">
       <p className="text-foreground text-sm font-bold">{title}</p>
 
       <div className="flex items-center gap-3">

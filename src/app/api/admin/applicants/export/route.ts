@@ -28,6 +28,7 @@ export async function GET(request: NextRequest) {
     .select(
       "id, full_name, email, phone, experience_years, qualification, expected_salary, salary_currency, salary_period, additional_remarks, status, consent_at, created_at, job:jobs(title), domain:domains(name)"
     )
+    .is("deleted_at", null)
     .order("created_at", { ascending: false })
     .limit(5000);
 

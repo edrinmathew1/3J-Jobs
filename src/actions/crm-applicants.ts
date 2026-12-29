@@ -9,6 +9,7 @@ import type { ApplicationStatus } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { z } from "zod";
 import {
+  applicationIdsSchema,
   applicationNoteSchema,
   applicationStatusUpdateSchema,
 } from "@/lib/validation/crm";
@@ -273,5 +274,168 @@ export async function getApplicantResumeUrlAction(
     ok: true,
     signedUrl: data.signedUrl,
     downloadRouteUrl: `/api/admin/resumes/${applicationId}`,
+  };
+}
+
+function revalidateApplicationViews(): void {
+  revalidatePath("/admin");
+  revalidatePath("/admin/applicants");
+  revalidatePath("/admin/jobs");
+  revalidatePath("/my-applications");
+}
+
+export async function moveApplicationsToTrashAction(input: unknown): Promise<{
+  ok: boolean;
+  message?: string;
+}> {
+  try {
+    await assertSameOrigin();
+  } catch {
+    return { ok: false, message: "Invalid request origin." };
+  }
+
+  const staff = await requireActiveStaff();
+  const parsed = applicationIdsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Invalid application selection." };
+  }
+
+  const { applicationIds } = parsed.data;
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("applications")
+    .update({
+      deleted_at: new Date().toISOString(),
+      deleted_by: staff.userId,
+    })
+    .in("id", applicationIds);
+
+  if (error) {
+    return { ok: false, message: "Failed to move application(s) to trash." };
+  }
+
+  await recordAuditLog({
+    actorId: staff.userId,
+    action: "application_moved_to_trash",
+    entity: "applications",
+    entityId: applicationIds.length === 1 ? applicationIds[0] : "bulk",
+    metadata: { count: applicationIds.length },
+  });
+
+  revalidateApplicationViews();
+  return {
+    ok: true,
+    message: `Moved ${applicationIds.length} application(s) to Trash.`,
+  };
+}
+
+export async function restoreApplicationsFromTrashAction(
+  input: unknown
+): Promise<{
+  ok: boolean;
+  message?: string;
+}> {
+  try {
+    await assertSameOrigin();
+  } catch {
+    return { ok: false, message: "Invalid request origin." };
+  }
+
+  const staff = await requireActiveStaff();
+  const parsed = applicationIdsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Invalid application selection." };
+  }
+
+  const { applicationIds } = parsed.data;
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("applications")
+    .update({
+      deleted_at: null,
+      deleted_by: null,
+    })
+    .in("id", applicationIds);
+
+  if (error) {
+    return { ok: false, message: "Failed to restore application(s)." };
+  }
+
+  await recordAuditLog({
+    actorId: staff.userId,
+    action: "application_restored_from_trash",
+    entity: "applications",
+    entityId: applicationIds.length === 1 ? applicationIds[0] : "bulk",
+    metadata: { count: applicationIds.length },
+  });
+
+  revalidateApplicationViews();
+  return {
+    ok: true,
+    message: `Restored ${applicationIds.length} application(s).`,
+  };
+}
+
+export async function permanentlyDeleteApplicationsAction(
+  input: unknown
+): Promise<{
+  ok: boolean;
+  message?: string;
+}> {
+  try {
+    await assertSameOrigin();
+  } catch {
+    return { ok: false, message: "Invalid request origin." };
+  }
+
+  const staff = await requireActiveStaff({ minRole: "admin" });
+  const parsed = applicationIdsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Invalid application selection." };
+  }
+
+  const { applicationIds } = parsed.data;
+  const admin = createSupabaseAdminClient();
+
+  const { data: targets } = await admin
+    .from("applications")
+    .select("id, resume_path")
+    .in("id", applicationIds);
+
+  const resumePaths = (targets ?? [])
+    .map((r) => r.resume_path)
+    .filter((p): p is string => Boolean(p && p.length > 0));
+
+  if (resumePaths.length > 0) {
+    await admin.storage.from("resumes").remove(resumePaths);
+  }
+
+  const { error } = await admin
+    .from("applications")
+    .delete()
+    .in("id", applicationIds);
+
+  if (error) {
+    return {
+      ok: false,
+      message: "Failed to permanently delete application(s).",
+    };
+  }
+
+  await recordAuditLog({
+    actorId: staff.userId,
+    action: "application_permanently_deleted",
+    entity: "applications",
+    entityId: applicationIds.length === 1 ? applicationIds[0] : "bulk",
+    metadata: {
+      count: applicationIds.length,
+      resumes_removed: resumePaths.length,
+    },
+  });
+
+  revalidateApplicationViews();
+  return {
+    ok: true,
+    message: `Permanently deleted ${applicationIds.length} application(s).`,
   };
 }

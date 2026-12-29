@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -48,6 +48,11 @@ export function CrmSidebar({
 }: CrmSidebarProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
   const isAdmin = role === "admin" || role === "super_admin";
   const staffName =
     staffFullName?.trim() || staffEmail.split("@")[0] || "Staff";
@@ -119,10 +124,11 @@ export function CrmSidebar({
     },
   ];
 
+  const effectivePath = pendingHref ?? pathname;
   const isActive = (href: string, exact: boolean) =>
     exact
-      ? pathname === href
-      : pathname === href || pathname.startsWith(`${href}/`);
+      ? effectivePath === href
+      : effectivePath === href || effectivePath.startsWith(`${href}/`);
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between px-3 py-4">
@@ -172,7 +178,10 @@ export function CrmSidebar({
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setMobileOpen(false)}
+                    onClick={() => {
+                      setPendingHref(item.href);
+                      setMobileOpen(false);
+                    }}
                     className={cn(
                       "flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-[13.5px] transition-colors",
                       active

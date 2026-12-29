@@ -79,6 +79,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (pathname?.startsWith("/admin")) {
+      setLoading(false);
+      return;
+    }
+
     let active = true;
     let unsubscribe: (() => void) | undefined;
 
@@ -108,10 +113,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       active = false;
       unsubscribe?.();
     };
-  }, []);
+  }, [pathname]);
 
-  // Re-sync local session state after route changes (e.g. server-action sign-in/verify redirects)
+  // Re-sync local session state after public/candidate route transitions;
+  // CRM handles staff sessions server-side so skip extra client checks under /admin.
   useEffect(() => {
+    if (pathname?.startsWith("/admin")) {
+      setLoading(false);
+      return;
+    }
     void refreshAuth();
   }, [pathname, refreshAuth]);
 

@@ -8,23 +8,23 @@ export default async function ProtectedAdminLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const staff = await requireActiveStaff();
   const supabase = await createSupabaseServerClient();
   const todayIso = new Date().toISOString().slice(0, 10);
 
-  const [{ count: newAppsCount }, { count: openJobsCount }] = await Promise.all(
-    [
+  const [staff, { count: newAppsCount }, { count: openJobsCount }] =
+    await Promise.all([
+      requireActiveStaff(),
       supabase
         .from("applications")
         .select("id", { count: "exact", head: true })
+        .is("deleted_at", null)
         .eq("status", "new"),
       supabase
         .from("jobs")
         .select("id", { count: "exact", head: true })
         .eq("status", "published")
         .or(`closing_date.is.null,closing_date.gte.${todayIso}`),
-    ]
-  );
+    ]);
 
   return (
     <div className="bg-background text-foreground min-h-screen md:flex">
