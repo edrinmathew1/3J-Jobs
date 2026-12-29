@@ -33,6 +33,7 @@ export interface ApplicantDetailData {
   salary_period: string;
   experience_years: number;
   qualification: string;
+  additional_remarks: string | null;
   resume_path: string;
   status: ApplicationStatus;
   consent_at: string;
@@ -103,7 +104,7 @@ export async function getApplicantDetailAction(applicationId: string): Promise<{
       supabase
         .from("applications")
         .select(
-          "id, full_name, phone, email, expected_salary, salary_currency, salary_period, experience_years, qualification, resume_path, status, consent_at, created_at, job:jobs(id, title, slug), domain:domains(id, name)"
+          "id, full_name, phone, email, expected_salary, salary_currency, salary_period, experience_years, qualification, additional_remarks, resume_path, status, consent_at, created_at, job:jobs(id, title, slug), domain:domains(id, name)"
         )
         .eq("id", applicationId)
         .maybeSingle(),

@@ -9,9 +9,9 @@ interface ViewTransitionLike {
   ready: Promise<void>;
 }
 
-interface DocumentWithViewTransition extends Document {
+type DocumentWithViewTransition = Omit<Document, "startViewTransition"> & {
   startViewTransition?: (updateCallback: () => void) => ViewTransitionLike;
-}
+};
 
 export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();

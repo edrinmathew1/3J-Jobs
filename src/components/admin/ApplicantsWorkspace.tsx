@@ -417,6 +417,17 @@ export function ApplicantsWorkspace({ initialRows }: ApplicantsWorkspaceProps) {
                   </div>
                 </dl>
 
+                {detail.additional_remarks && (
+                  <div className="border-border bg-muted/20 rounded-xl border p-3.5 text-sm">
+                    <p className="text-muted-foreground mb-1 text-xs font-medium">
+                      Candidate Remarks
+                    </p>
+                    <p className="text-foreground whitespace-pre-wrap">
+                      {detail.additional_remarks}
+                    </p>
+                  </div>
+                )}
+
                 {/* Resume 60-second signed URL access */}
                 <div className="border-border rounded-xl border p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">

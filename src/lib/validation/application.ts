@@ -52,16 +52,10 @@ export const applicationFormSchema = z.object({
     .trim()
     .min(2, "Please enter your highest qualification.")
     .max(120, "Qualification is too long."),
-  additionalRemarks: z.preprocess(
-    (v) => {
-      if (v === "" || v === null || v === undefined) return null;
-      return typeof v === "string" ? v.trim() : v;
-    },
-    z
-      .string()
-      .max(1000, "Additional remarks must be 1000 characters or fewer.")
-      .nullable()
-  ),
+  additionalRemarks: z.preprocess((v) => {
+    if (v === "" || v === null || v === undefined) return null;
+    return typeof v === "string" ? v.trim() : v;
+  }, z.string().max(1000, "Additional remarks must be 1000 characters or fewer.").nullable()),
   consentAccepted: z.boolean().refine((v) => v === true, {
     message: "You must agree to the Privacy Policy to submit your application.",
   }),

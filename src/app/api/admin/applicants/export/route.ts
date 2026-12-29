@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   let query = supabase
     .from("applications")
     .select(
-      "id, full_name, email, phone, experience_years, qualification, expected_salary, salary_currency, salary_period, status, consent_at, created_at, job:jobs(title), domain:domains(name)"
+      "id, full_name, email, phone, experience_years, qualification, expected_salary, salary_currency, salary_period, additional_remarks, status, consent_at, created_at, job:jobs(title), domain:domains(name)"
     )
     .order("created_at", { ascending: false })
     .limit(5000);
@@ -72,6 +72,7 @@ export async function GET(request: NextRequest) {
     expected_salary: number | null;
     salary_currency: string;
     salary_period: string;
+    additional_remarks: string | null;
     status: string;
     consent_at: string;
     created_at: string;
@@ -92,6 +93,7 @@ export async function GET(request: NextRequest) {
       "Expected Salary",
       "Currency",
       "Period",
+      "Additional Remarks",
       "Pipeline Status",
       "Consent Timestamp",
       "Applied At",
@@ -108,6 +110,7 @@ export async function GET(request: NextRequest) {
       r.expected_salary ?? "",
       r.salary_currency,
       r.salary_period,
+      r.additional_remarks ?? "",
       r.status,
       r.consent_at,
       r.created_at,

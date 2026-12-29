@@ -22,6 +22,7 @@ const getDetailMock = vi.fn(async () => ({
     salary_period: "year",
     experience_years: 4,
     qualification: "B.Tech",
+    additional_remarks: "Available within 15 days.",
     resume_path: "guest-1/uuid.pdf",
     status: "new" as const,
     consent_at: "2026-12-20T10:00:00Z",
@@ -77,5 +78,6 @@ describe("ApplicantsWorkspace", () => {
       ).toBeInTheDocument()
     );
     expect(screen.getByText("B.Tech")).toBeInTheDocument();
+    expect(screen.getByText("Available within 15 days.")).toBeInTheDocument();
   });
 });
