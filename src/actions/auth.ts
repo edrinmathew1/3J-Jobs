@@ -252,6 +252,23 @@ export async function signUpAction(input: unknown): Promise<AuthActionResult> {
     };
   }
 
+  // Supabase returns a user with an empty identities array when the email is
+  // already registered (to avoid leaking accounts via error codes).
+  if (
+    data.user &&
+    Array.isArray(data.user.identities) &&
+    data.user.identities.length === 0
+  ) {
+    return {
+      ok: false,
+      fieldErrors: {
+        email: ["An account with this email address already exists."],
+      },
+      message:
+        "An account with this email address already exists. Please sign in or reset your password.",
+    };
+  }
+
   if (data.user && data.user.email_confirmed_at) {
     await ensureCandidateProfile(data.user);
     if (data.user.email) {

@@ -39,5 +39,52 @@ describe("GlassAuthFlipCard", () => {
       "data-flipped",
       "true"
     );
+    expect(
+      screen.getByText("Step 1 of 2 — Basic Information")
+    ).toBeInTheDocument();
+  });
+
+  it("validates Step 1 before advancing to Step 2 and preserves data on Back", () => {
+    render(<GlassAuthFlipCard initialMode="signup" domains={domains} />);
+
+    // Attempt to advance with empty required fields
+    fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
+    expect(
+      screen.getByText("Step 1 of 2 — Basic Information")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    // Fill valid Step 1 details
+    fireEvent.change(screen.getByLabelText(/full name/i), {
+      target: { value: "Ananya Krishnan" },
+    });
+    fireEvent.change(screen.getByLabelText(/phone number/i), {
+      target: { value: "+91 98765 43210" },
+    });
+    fireEvent.change(screen.getByLabelText(/email address \*/i), {
+      target: { value: "ananya@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText(/password \(min 10/i), {
+      target: { value: "StrongPass123!" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /^next$/i }));
+    expect(
+      screen.getByText("Step 2 of 2 — Professional Information")
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/primary domain/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/experience/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/highest qualification/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/expected salary/i)).toBeInTheDocument();
+
+    // Go Back and confirm Step 1 data is preserved
+    fireEvent.click(screen.getByRole("button", { name: /^back$/i }));
+    expect(
+      screen.getByText("Step 1 of 2 — Basic Information")
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/full name/i)).toHaveValue("Ananya Krishnan");
+    expect(screen.getByLabelText(/email address \*/i)).toHaveValue(
+      "ananya@example.com"
+    );
   });
 });

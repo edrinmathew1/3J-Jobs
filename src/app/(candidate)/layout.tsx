@@ -4,6 +4,7 @@ import { AccountMenu } from "@/components/auth/AccountMenu";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { NotificationMenu } from "@/components/notifications/NotificationMenu";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { PageTransition } from "@/components/ui/PageTransition";
 
 export default function CandidateLayout({
   children,
@@ -65,7 +66,7 @@ export default function CandidateLayout({
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
-        {children}
+        <PageTransition>{children}</PageTransition>
       </main>
     </div>
   );

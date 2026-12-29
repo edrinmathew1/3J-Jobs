@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
+  ArrowRight,
   Eye,
   EyeOff,
   Loader2,
@@ -18,6 +20,14 @@ import { TurnstileWidget } from "@/components/forms/TurnstileWidget";
 import { Button } from "@/components/ui/button";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { signUpSchema } from "@/lib/validation/auth";
+
+const signUpStep1Schema = signUpSchema.pick({
+  fullName: true,
+  phone: true,
+  email: true,
+  password: true,
+});
 
 export interface AuthDomainOption {
   id: string;
@@ -54,6 +64,7 @@ export function GlassAuthFlipCard({
   const [loginTurnstileToken, setLoginTurnstileToken] = useState("");
 
   // Sign-Up state
+  const [signupStep, setSignupStep] = useState<1 | 2>(1);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
@@ -142,8 +153,29 @@ export function GlassAuthFlipCard({
     }
   }
 
+  function handleSignupNext() {
+    setSignupError(null);
+    const parsed = signUpStep1Schema.safeParse({
+      fullName,
+      phone,
+      email: signupEmail,
+      password: signupPassword,
+    });
+    if (!parsed.success) {
+      setSignupFieldErrors(parsed.error.flatten().fieldErrors);
+      setSignupError("Please fix the highlighted fields before continuing.");
+      return;
+    }
+    setSignupFieldErrors({});
+    setSignupStep(2);
+  }
+
   async function handleSignUpSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (signupStep === 1) {
+      handleSignupNext();
+      return;
+    }
     setSignupLoading(true);
     setSignupError(null);
     setSignupFieldErrors({});
@@ -168,6 +200,15 @@ export function GlassAuthFlipCard({
         setSignupError(res.message ?? "Please check your details.");
         if (res.fieldErrors) {
           setSignupFieldErrors(res.fieldErrors);
+          const hasStep1Error = Boolean(
+            res.fieldErrors.fullName?.length ||
+            res.fieldErrors.phone?.length ||
+            res.fieldErrors.email?.length ||
+            res.fieldErrors.password?.length
+          );
+          if (hasStep1Error) {
+            setSignupStep(1);
+          }
         }
         return;
       }
@@ -438,6 +479,27 @@ export function GlassAuthFlipCard({
               </p>
             </div>
 
+            {/* Step indicator */}
+            <div className="mb-4" aria-label="Registration progress">
+              <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-white">
+                <span>
+                  {signupStep === 1
+                    ? "Step 1 of 2 — Basic Information"
+                    : "Step 2 of 2 — Professional Information"}
+                </span>
+                <span className="text-white/75">{signupStep}/2</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className="h-1.5 rounded-full bg-white transition-colors" />
+                <div
+                  className={cn(
+                    "h-1.5 rounded-full transition-colors",
+                    signupStep === 2 ? "bg-white" : "bg-white/25"
+                  )}
+                />
+              </div>
+            </div>
+
             {signupError && (
               <div
                 role="alert"
@@ -448,275 +510,306 @@ export function GlassAuthFlipCard({
             )}
 
             <form onSubmit={handleSignUpSubmit} className="space-y-3.5">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="signup-name"
-                    className="mb-1 block text-xs font-semibold text-white"
-                  >
-                    Full name *
-                  </label>
-                  <input
-                    id="signup-name"
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Ananya Krishnan"
-                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
-                  />
-                  {signupFieldErrors.fullName?.[0] && (
-                    <p className="text-destructive mt-1 text-xs">
-                      {signupFieldErrors.fullName[0]}
-                    </p>
-                  )}
-                </div>
+              {signupStep === 1 ? (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="signup-name"
+                        className="mb-1 block text-xs font-semibold text-white"
+                      >
+                        Full name *
+                      </label>
+                      <input
+                        id="signup-name"
+                        type="text"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Ananya Krishnan"
+                        className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
+                      />
+                      {signupFieldErrors.fullName?.[0] && (
+                        <p className="mt-1 text-xs font-medium text-red-200">
+                          {signupFieldErrors.fullName[0]}
+                        </p>
+                      )}
+                    </div>
 
-                <div>
-                  <label
-                    htmlFor="signup-phone"
-                    className="mb-1 block text-xs font-semibold text-white"
-                  >
-                    Phone number *
-                  </label>
-                  <input
-                    id="signup-phone"
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+91 98765 43210"
-                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
-                  />
-                  {signupFieldErrors.phone?.[0] && (
-                    <p className="text-destructive mt-1 text-xs">
-                      {signupFieldErrors.phone[0]}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="signup-email"
-                  className="mb-1 block text-xs font-semibold text-white"
-                >
-                  Email address *
-                </label>
-                <input
-                  id="signup-email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={signupEmail}
-                  onChange={(e) => setSignupEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
-                />
-                {signupFieldErrors.email?.[0] && (
-                  <p className="text-destructive mt-1 text-xs">
-                    {signupFieldErrors.email[0]}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="signup-password"
-                  className="mb-1 block text-xs font-semibold text-white"
-                >
-                  Password (min 10 characters) *
-                </label>
-                <div className="relative">
-                  <input
-                    id="signup-password"
-                    type={showSignupPw ? "text" : "password"}
-                    autoComplete="new-password"
-                    required
-                    minLength={10}
-                    value={signupPassword}
-                    onChange={(e) => setSignupPassword(e.target.value)}
-                    placeholder="At least 10 characters"
-                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 pr-11 pl-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
-                  />
-                  <button
-                    type="button"
-                    aria-label={
-                      showSignupPw ? "Hide password" : "Show password"
-                    }
-                    onClick={() => setShowSignupPw((v) => !v)}
-                    className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:text-[#a3a3a3]"
-                  >
-                    {showSignupPw ? (
-                      <EyeOff className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Eye className="h-4 w-4" aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
-                {signupFieldErrors.password?.[0] && (
-                  <p className="text-destructive mt-1 text-xs">
-                    {signupFieldErrors.password[0]}
-                  </p>
-                )}
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="signup-domain"
-                    className="mb-1 block text-xs font-semibold text-white"
-                  >
-                    Primary domain
-                  </label>
-                  <select
-                    id="signup-domain"
-                    value={domainId}
-                    onChange={(e) => setDomainId(e.target.value)}
-                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
-                  >
-                    <option value="">Select domain</option>
-                    {domains.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="signup-exp"
-                    className="mb-1 block text-xs font-semibold text-white"
-                  >
-                    Experience (years) *
-                  </label>
-                  <input
-                    id="signup-exp"
-                    type="number"
-                    min="0"
-                    max="60"
-                    step="0.5"
-                    required
-                    value={experienceYears}
-                    onChange={(e) => setExperienceYears(e.target.value)}
-                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="signup-qual"
-                    className="mb-1 block text-xs font-semibold text-white"
-                  >
-                    Highest qualification *
-                  </label>
-                  <input
-                    id="signup-qual"
-                    type="text"
-                    required
-                    value={qualification}
-                    onChange={(e) => setQualification(e.target.value)}
-                    placeholder="e.g. B.Tech CSE, MCA"
-                    className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
-                  />
-                  {signupFieldErrors.qualification?.[0] && (
-                    <p className="text-destructive mt-1 text-xs">
-                      {signupFieldErrors.qualification[0]}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="signup-salary"
-                    className="mb-1 block text-xs font-semibold text-white"
-                  >
-                    Expected salary (optional)
-                  </label>
-                  <div className="flex gap-1.5">
-                    <input
-                      id="signup-salary"
-                      type="number"
-                      min="0"
-                      value={expectedSalary}
-                      onChange={(e) => setExpectedSalary(e.target.value)}
-                      placeholder="1200000"
-                      className="focus-visible:ring-primary h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white/90 px-2.5 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
-                    />
-                    <select
-                      aria-label="Salary currency"
-                      value={salaryCurrency}
-                      onChange={(e) =>
-                        setSalaryCurrency(e.target.value as "INR" | "USD")
-                      }
-                      className="h-11 rounded-lg border border-slate-200 bg-white/90 px-2 text-xs font-medium text-slate-800 dark:border-[#2e2e2e]"
-                    >
-                      <option value="INR">INR</option>
-                      <option value="USD">USD</option>
-                    </select>
-                    <select
-                      aria-label="Salary period"
-                      value={salaryPeriod}
-                      onChange={(e) =>
-                        setSalaryPeriod(e.target.value as "year" | "month")
-                      }
-                      className="h-11 rounded-lg border border-slate-200 bg-white/90 px-2 text-xs font-medium text-slate-800 dark:border-[#2e2e2e]"
-                    >
-                      <option value="year">/yr</option>
-                      <option value="month">/mo</option>
-                    </select>
+                    <div>
+                      <label
+                        htmlFor="signup-phone"
+                        className="mb-1 block text-xs font-semibold text-white"
+                      >
+                        Phone number *
+                      </label>
+                      <input
+                        id="signup-phone"
+                        type="tel"
+                        required
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="+91 98765 43210"
+                        className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
+                      />
+                      {signupFieldErrors.phone?.[0] && (
+                        <p className="mt-1 text-xs font-medium text-red-200">
+                          {signupFieldErrors.phone[0]}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </div>
 
-              <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white/60 p-3 text-xs text-slate-700 dark:border-[#2e2e2e]/80 dark:text-neutral-200">
-                <input
-                  type="checkbox"
-                  required
-                  checked={consentAccepted}
-                  onChange={(e) => setConsentAccepted(e.target.checked)}
-                  className="text-primary focus:ring-primary mt-0.5 h-4 w-4 rounded border-slate-300"
-                />
-                <span>
-                  I agree to 3J Infotech Solutions storing and processing my
-                  profile and resume for recruitment under the{" "}
-                  <Link
-                    href="/privacy"
-                    target="_blank"
-                    className="text-primary font-semibold underline"
-                  >
-                    Privacy Policy (DPDP Act 2023)
-                  </Link>
-                  .
-                </span>
-              </label>
-
-              <TurnstileWidget
-                siteKey={turnstileSiteKey}
-                onToken={setSignupTurnstileToken}
-              />
-
-              <Button
-                type="submit"
-                size="lg"
-                className="w-full"
-                disabled={signupLoading}
-              >
-                {signupLoading ? (
-                  <>
-                    <Loader2
-                      className="h-4 w-4 animate-spin"
-                      aria-hidden="true"
+                  <div>
+                    <label
+                      htmlFor="signup-email"
+                      className="mb-1 block text-xs font-semibold text-white"
+                    >
+                      Email address *
+                    </label>
+                    <input
+                      id="signup-email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={signupEmail}
+                      onChange={(e) => setSignupEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
                     />
-                    Creating account...
-                  </>
-                ) : (
-                  "Create Account"
-                )}
-              </Button>
+                    {signupFieldErrors.email?.[0] && (
+                      <p className="mt-1 text-xs font-medium text-red-200">
+                        {signupFieldErrors.email[0]}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="signup-password"
+                      className="mb-1 block text-xs font-semibold text-white"
+                    >
+                      Password (min 10 characters) *
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="signup-password"
+                        type={showSignupPw ? "text" : "password"}
+                        autoComplete="new-password"
+                        required
+                        minLength={10}
+                        value={signupPassword}
+                        onChange={(e) => setSignupPassword(e.target.value)}
+                        placeholder="At least 10 characters"
+                        className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 pr-11 pl-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
+                      />
+                      <button
+                        type="button"
+                        aria-label={
+                          showSignupPw ? "Hide password" : "Show password"
+                        }
+                        onClick={() => setShowSignupPw((v) => !v)}
+                        className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:text-[#a3a3a3]"
+                      >
+                        {showSignupPw ? (
+                          <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                    {signupFieldErrors.password?.[0] && (
+                      <p className="mt-1 text-xs font-medium text-red-200">
+                        {signupFieldErrors.password[0]}
+                      </p>
+                    )}
+                  </div>
+
+                  <Button
+                    type="button"
+                    size="lg"
+                    className="w-full"
+                    onClick={handleSignupNext}
+                  >
+                    Next
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="signup-domain"
+                        className="mb-1 block text-xs font-semibold text-white"
+                      >
+                        Primary domain
+                      </label>
+                      <select
+                        id="signup-domain"
+                        value={domainId}
+                        onChange={(e) => setDomainId(e.target.value)}
+                        className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
+                      >
+                        <option value="">Select domain</option>
+                        {domains.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="signup-exp"
+                        className="mb-1 block text-xs font-semibold text-white"
+                      >
+                        Experience (years) *
+                      </label>
+                      <input
+                        id="signup-exp"
+                        type="number"
+                        min="0"
+                        max="60"
+                        step="0.5"
+                        required
+                        value={experienceYears}
+                        onChange={(e) => setExperienceYears(e.target.value)}
+                        className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="signup-qual"
+                        className="mb-1 block text-xs font-semibold text-white"
+                      >
+                        Highest qualification *
+                      </label>
+                      <input
+                        id="signup-qual"
+                        type="text"
+                        required
+                        value={qualification}
+                        onChange={(e) => setQualification(e.target.value)}
+                        placeholder="e.g. B.Tech CSE, MCA"
+                        className="focus-visible:ring-primary h-11 w-full rounded-lg border border-slate-200 bg-white/90 px-3 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
+                      />
+                      {signupFieldErrors.qualification?.[0] && (
+                        <p className="mt-1 text-xs font-medium text-red-200">
+                          {signupFieldErrors.qualification[0]}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="signup-salary"
+                        className="mb-1 block text-xs font-semibold text-white"
+                      >
+                        Expected salary (optional)
+                      </label>
+                      <div className="flex gap-1.5">
+                        <input
+                          id="signup-salary"
+                          type="number"
+                          min="0"
+                          value={expectedSalary}
+                          onChange={(e) => setExpectedSalary(e.target.value)}
+                          placeholder="1200000"
+                          className="focus-visible:ring-primary h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white/90 px-2.5 text-sm text-slate-900 focus-visible:ring-2 focus-visible:outline-none dark:border-[#2e2e2e]"
+                        />
+                        <select
+                          aria-label="Salary currency"
+                          value={salaryCurrency}
+                          onChange={(e) =>
+                            setSalaryCurrency(e.target.value as "INR" | "USD")
+                          }
+                          className="h-11 rounded-lg border border-slate-200 bg-white/90 px-2 text-xs font-medium text-slate-800 dark:border-[#2e2e2e]"
+                        >
+                          <option value="INR">INR</option>
+                          <option value="USD">USD</option>
+                        </select>
+                        <select
+                          aria-label="Salary period"
+                          value={salaryPeriod}
+                          onChange={(e) =>
+                            setSalaryPeriod(e.target.value as "year" | "month")
+                          }
+                          className="h-11 rounded-lg border border-slate-200 bg-white/90 px-2 text-xs font-medium text-slate-800 dark:border-[#2e2e2e]"
+                        >
+                          <option value="year">/yr</option>
+                          <option value="month">/mo</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white/60 p-3 text-xs text-slate-700 dark:border-[#2e2e2e]/80 dark:text-neutral-200">
+                    <input
+                      type="checkbox"
+                      required
+                      checked={consentAccepted}
+                      onChange={(e) => setConsentAccepted(e.target.checked)}
+                      className="text-primary focus:ring-primary mt-0.5 h-4 w-4 rounded border-slate-300"
+                    />
+                    <span>
+                      I agree to 3J Infotech Solutions storing and processing my
+                      profile and resume for recruitment under the{" "}
+                      <Link
+                        href="/privacy"
+                        target="_blank"
+                        className="text-primary font-semibold underline"
+                      >
+                        Privacy Policy (DPDP Act 2023)
+                      </Link>
+                      .
+                    </span>
+                  </label>
+
+                  <TurnstileWidget
+                    siteKey={turnstileSiteKey}
+                    onToken={setSignupTurnstileToken}
+                  />
+
+                  <div className="flex gap-2.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="lg"
+                      onClick={() => {
+                        setSignupError(null);
+                        setSignupStep(1);
+                      }}
+                      className="shrink-0"
+                    >
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                      Back
+                    </Button>
+                    <Button
+                      type="submit"
+                      size="lg"
+                      className="flex-1"
+                      disabled={signupLoading}
+                    >
+                      {signupLoading ? (
+                        <>
+                          <Loader2
+                            className="h-4 w-4 animate-spin"
+                            aria-hidden="true"
+                          />
+                          Creating account...
+                        </>
+                      ) : (
+                        "Create Account"
+                      )}
+                    </Button>
+                  </div>
+                </>
+              )}
             </form>
 
             <p className="mt-5 text-center text-sm text-white/85">

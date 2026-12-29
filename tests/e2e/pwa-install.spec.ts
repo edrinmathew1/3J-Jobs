@@ -8,11 +8,13 @@ test.describe("PWA Install UI", () => {
       (window as unknown as Record<string, unknown>).__installPromptCalled = 0;
     });
 
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/install-app", { waitUntil: "networkidle" });
 
     await expect(async () => {
-      await page.evaluate(() => {
-        const ev = new Event("beforeinstallprompt") as Event & {
+      const handled = await page.evaluate(() => {
+        const ev = new Event("beforeinstallprompt", {
+          cancelable: true,
+        }) as Event & {
           prompt: () => Promise<void>;
           userChoice: Promise<{ outcome: string; platform: string }>;
         };
@@ -24,17 +26,16 @@ test.describe("PWA Install UI", () => {
           outcome: "accepted",
           platform: "web",
         });
-        window.dispatchEvent(ev);
+        return !window.dispatchEvent(ev);
       });
 
-      await expect(
-        page.getByRole("button", { name: /download app/i }).first()
-      ).toBeVisible({ timeout: 1_000 });
+      expect(handled).toBe(true);
     }).toPass({ timeout: 15_000 });
 
     const installBtn = page
-      .getByRole("button", { name: /download app/i })
-      .first();
+      .getByRole("main")
+      .getByRole("button", { name: /download app/i });
+    await expect(installBtn).toBeVisible();
     await installBtn.click();
 
     const installDialog = page.getByRole("dialog", {
@@ -62,12 +63,10 @@ test.describe("PWA Install UI", () => {
     });
     const page = await context.newPage();
 
-    await page.goto("/");
-
-    await page.getByRole("button", { name: /open menu/i }).click();
+    await page.goto("/install-app");
 
     const installBtn = page
-      .getByRole("navigation", { name: /mobile navigation/i })
+      .getByRole("main")
       .getByRole("button", { name: /download app/i });
     await expect(installBtn).toBeVisible();
     await installBtn.click();
@@ -98,9 +97,9 @@ test.describe("PWA Install UI", () => {
       });
     });
 
-    await page.goto("/");
+    await page.goto("/install-app");
     await expect(
-      page.getByRole("button", { name: /download app/i })
+      page.getByRole("main").getByRole("button", { name: /download app/i })
     ).toHaveCount(0);
   });
 

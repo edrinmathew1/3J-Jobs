@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Menu, X } from "lucide-react";
+import { Download, Menu, X } from "lucide-react";
 import { AccountMenu } from "@/components/auth/AccountMenu";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { NotificationMenu } from "@/components/notifications/NotificationMenu";
-import { InstallButton } from "@/components/pwa/InstallButton";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Button } from "@/components/ui/button";
 
@@ -58,7 +57,12 @@ export function PublicHeader() {
           <Link href="/jobs">
             <Button size="sm">Find Jobs</Button>
           </Link>
-          <InstallButton variant="header" />
+          <Link href="/install-app">
+            <Button variant="outline" size="sm">
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Download App
+            </Button>
+          </Link>
           <ThemeToggle />
           <NotificationMenu />
           <AccountMenu />
@@ -113,11 +117,12 @@ export function PublicHeader() {
                   Browse Open Jobs
                 </Button>
               </Link>
-              <InstallButton
-                variant="mobile"
-                buttonVariant="default"
-                className="w-full"
-              />
+              <Link href="/install-app" onClick={() => setMobileOpen(false)}>
+                <Button className="w-full">
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Download App
+                </Button>
+              </Link>
             </div>
           </div>
         </nav>

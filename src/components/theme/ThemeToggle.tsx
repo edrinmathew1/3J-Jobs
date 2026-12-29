@@ -5,14 +5,6 @@ import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
 
-interface ViewTransitionLike {
-  ready: Promise<void>;
-}
-
-type DocumentWithViewTransition = Omit<Document, "startViewTransition"> & {
-  startViewTransition?: (updateCallback: () => void) => ViewTransitionLike;
-};
-
 export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -25,12 +17,14 @@ export function ThemeToggle({ className }: { className?: string }) {
 
   function handleToggle(event: React.MouseEvent<HTMLButtonElement>) {
     const nextTheme = isDark ? "light" : "dark";
-    const doc = document as DocumentWithViewTransition;
     const prefersReducedMotion =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-    if (!doc.startViewTransition || prefersReducedMotion) {
+    if (
+      typeof document.startViewTransition !== "function" ||
+      prefersReducedMotion
+    ) {
       setTheme(nextTheme);
       return;
     }
@@ -43,7 +37,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       Math.max(y, window.innerHeight - y)
     );
 
-    const transition = doc.startViewTransition(() => {
+    const transition = document.startViewTransition(() => {
       document.documentElement.classList.toggle("dark", nextTheme === "dark");
       setTheme(nextTheme);
     });
