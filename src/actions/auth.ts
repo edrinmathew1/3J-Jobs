@@ -1,10 +1,11 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   hasCustomMailTransport,
   sendPasswordResetEmail,
+  sendVerificationEmail,
 } from "@/lib/email/mailer";
 import { getPublicEnv, getServerEnv } from "@/lib/env";
 import {
@@ -14,6 +15,7 @@ import {
 import {
   assertSameOrigin,
   getClientIp,
+  resolveRequestBaseUrl,
   sanitizeRedirectPath,
 } from "@/lib/security/origin";
 import { checkRateLimit } from "@/lib/security/rate-limit";
@@ -226,7 +228,85 @@ export async function signUpAction(input: unknown): Promise<AuthActionResult> {
   }
   const normalizedPhone = normalizePhoneNumber(phone);
   const consentAt = new Date().toISOString();
-  const callbackUrl = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/auth/callback?verified=1&next=/`;
+  const baseUrl = await resolveRequestBaseUrl();
+  const callbackUrl = `${baseUrl}/auth/callback?verified=1&next=/`;
+  const userMetadata = {
+    full_name: fullName,
+    phone: normalizedPhone,
+    domain_id: domainId || null,
+    expected_salary: expectedSalary,
+    salary_currency: salaryCurrency,
+    salary_period: salaryPeriod,
+    experience_years: experienceYears,
+    qualification,
+    consent_at: consentAt,
+  };
+
+  // Prefer Nodemailer SMTP / webhook when configured so verification emails do not hit Supabase's 2/hr limit.
+  const serverEnv = getServerEnv();
+  if (hasCustomMailTransport() && serverEnv.SUPABASE_SERVICE_ROLE_KEY) {
+    const admin = createSupabaseAdminClient();
+    const { data: linkData, error: linkError } =
+      await admin.auth.admin.generateLink({
+        type: "signup",
+        email,
+        password,
+        options: {
+          redirectTo: callbackUrl,
+          data: userMetadata,
+        },
+      });
+
+    if (linkError) {
+      const msgLower = linkError.message.toLowerCase();
+      if (
+        msgLower.includes("already") ||
+        msgLower.includes("exists") ||
+        msgLower.includes("registered")
+      ) {
+        return {
+          ok: false,
+          fieldErrors: {
+            email: ["An account with this email address already exists."],
+          },
+          message:
+            "An account with this email address already exists. Please sign in or reset your password.",
+        };
+      }
+      console.warn(
+        "Custom sign-up link generation failed:",
+        redactEmail(email)
+      );
+      return {
+        ok: false,
+        message:
+          "Unable to complete registration. If you already have an account, please sign in or reset your password.",
+      };
+    }
+
+    if (linkData?.properties?.hashed_token) {
+      const verifyUrl = `${baseUrl}/auth/callback?token_hash=${encodeURIComponent(
+        linkData.properties.hashed_token
+      )}&type=signup&verified=1&next=/`;
+      const mailRes = await sendVerificationEmail({
+        to: email,
+        fullName,
+        verifyUrl,
+      });
+      if (!mailRes.sent && !mailRes.skipped) {
+        return {
+          ok: false,
+          message:
+            "Account created, but verification email failed to send. Please use Resend on the verification page.",
+        };
+      }
+    }
+
+    return {
+      ok: true,
+      redirectTo: `/verify?email=${encodeURIComponent(email)}`,
+    };
+  }
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signUp({
@@ -234,17 +314,7 @@ export async function signUpAction(input: unknown): Promise<AuthActionResult> {
     password,
     options: {
       emailRedirectTo: callbackUrl,
-      data: {
-        full_name: fullName,
-        phone: normalizedPhone,
-        domain_id: domainId || null,
-        expected_salary: expectedSalary,
-        salary_currency: salaryCurrency,
-        salary_period: salaryPeriod,
-        experience_years: experienceYears,
-        qualification,
-        consent_at: consentAt,
-      },
+      data: userMetadata,
     },
   });
 
@@ -342,14 +412,7 @@ export async function forgotPasswordAction(
         "Server configuration error: Supabase environment variables are missing.",
     };
   }
-  const hdrs = await headers();
-  const forwardedHost = hdrs.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const forwardedProto =
-    hdrs.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
-  const requestOrigin =
-    hdrs.get("origin") ??
-    (forwardedHost ? `${forwardedProto}://${forwardedHost}` : null);
-  const baseUrl = (requestOrigin || env.NEXT_PUBLIC_APP_URL).replace(/\/$/, "");
+  const baseUrl = await resolveRequestBaseUrl();
   const redirectTo = `${baseUrl}/auth/callback?next=/reset-password`;
 
   // Prefer custom SMTP / PHP mail webhook when configured to avoid Supabase's 2/hr built-in mail cap.
@@ -520,14 +583,75 @@ export async function resendVerificationAction(
     };
   }
 
+  const baseUrl = await resolveRequestBaseUrl();
+  const callbackUrl = `${baseUrl}/auth/callback?verified=1&next=/`;
+
+  const serverEnv = getServerEnv();
+  if (hasCustomMailTransport() && serverEnv.SUPABASE_SERVICE_ROLE_KEY) {
+    try {
+      const admin = createSupabaseAdminClient();
+      const { data: usersList } = await admin.auth.admin.listUsers({
+        page: 1,
+        perPage: 1000,
+      });
+      const existingUser = usersList?.users.find(
+        (u) => u.email?.toLowerCase() === email
+      );
+      if (existingUser && !existingUser.email_confirmed_at) {
+        const { data: linkData, error: linkErr } =
+          await admin.auth.admin.generateLink({
+            type: "magiclink",
+            email,
+            options: { redirectTo: callbackUrl },
+          });
+        if (!linkErr && linkData?.properties?.hashed_token) {
+          const verifyUrl = `${baseUrl}/auth/callback?token_hash=${encodeURIComponent(
+            linkData.properties.hashed_token
+          )}&type=magiclink&verified=1&next=/`;
+          await sendVerificationEmail({
+            to: email,
+            fullName:
+              (existingUser.user_metadata?.full_name as string | undefined) ??
+              undefined,
+            verifyUrl,
+          });
+        }
+      }
+      return {
+        ok: true,
+        message:
+          "If your account is awaiting verification, a new verification email has been sent.",
+      };
+    } catch {
+      return {
+        ok: false,
+        message: "Unable to resend verification email right now.",
+      };
+    }
+  }
+
   const supabase = await createSupabaseServerClient();
-  await supabase.auth.resend({
+  const { error: resendErr } = await supabase.auth.resend({
     type: "signup",
     email,
     options: {
-      emailRedirectTo: `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/auth/callback?verified=1&next=/`,
+      emailRedirectTo: callbackUrl,
     },
   });
+
+  if (resendErr) {
+    console.warn(`[auth] resend failed for ${redactEmail(email)}`);
+    if (
+      resendErr.status === 429 ||
+      resendErr.message.toLowerCase().includes("rate limit")
+    ) {
+      return {
+        ok: false,
+        message:
+          "Email rate limit reached right now. Please wait a bit before requesting another verification email.",
+      };
+    }
+  }
 
   return {
     ok: true,

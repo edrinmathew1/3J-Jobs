@@ -87,3 +87,16 @@ export async function assertSameOrigin(): Promise<void> {
     throw new Error("Cross-origin request rejected.");
   }
 }
+
+/** Resolve canonical origin URL (origin -> x-forwarded-host -> configured app URL) for auth links. */
+export async function resolveRequestBaseUrl(): Promise<string> {
+  const hdrs = await headers();
+  const env = getPublicEnv();
+  const forwardedHost = hdrs.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const forwardedProto =
+    hdrs.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  const requestOrigin =
+    hdrs.get("origin") ??
+    (forwardedHost ? `${forwardedProto}://${forwardedHost}` : null);
+  return (requestOrigin || env.NEXT_PUBLIC_APP_URL).replace(/\/$/, "");
+}

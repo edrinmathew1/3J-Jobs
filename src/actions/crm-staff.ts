@@ -1,10 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getPublicEnv } from "@/lib/env";
+import {
+  hasCustomMailTransport,
+  sendStaffInviteEmail,
+} from "@/lib/email/mailer";
+import { getServerEnv } from "@/lib/env";
 import { requireActiveStaff } from "@/lib/auth/staff";
 import { recordAuditLog } from "@/lib/security/audit";
-import { assertSameOrigin } from "@/lib/security/origin";
+import { assertSameOrigin, resolveRequestBaseUrl } from "@/lib/security/origin";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { inviteStaffSchema, updateStaffSchema } from "@/lib/validation/crm";
 
@@ -35,8 +39,8 @@ export async function inviteStaffAction(input: unknown): Promise<{
   }
 
   const admin = createSupabaseAdminClient();
-  const env = getPublicEnv();
-  const redirectTo = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/auth/callback?next=/reset-password`;
+  const baseUrl = await resolveRequestBaseUrl();
+  const redirectTo = `${baseUrl}/auth/callback?next=/reset-password`;
 
   // Check if auth user already exists or invite via email
   let userId: string | null = null;
@@ -50,6 +54,30 @@ export async function inviteStaffAction(input: unknown): Promise<{
 
   if (existingUser) {
     userId = existingUser.id;
+  } else if (
+    hasCustomMailTransport() &&
+    getServerEnv().SUPABASE_SERVICE_ROLE_KEY
+  ) {
+    const { data: linkData, error: linkErr } =
+      await admin.auth.admin.generateLink({
+        type: "invite",
+        email: parsed.data.email,
+        options: { redirectTo },
+      });
+    if (linkErr || !linkData?.user) {
+      return { ok: false, message: "Could not create staff invite." };
+    }
+    userId = linkData.user.id;
+    if (linkData.properties?.hashed_token) {
+      const inviteUrl = `${baseUrl}/auth/callback?token_hash=${encodeURIComponent(
+        linkData.properties.hashed_token
+      )}&type=invite&next=/reset-password`;
+      await sendStaffInviteEmail({
+        to: parsed.data.email,
+        role: parsed.data.role,
+        inviteUrl,
+      });
+    }
   } else {
     const { data: invited, error: inviteErr } =
       await admin.auth.admin.inviteUserByEmail(parsed.data.email, {
