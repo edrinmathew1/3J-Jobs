@@ -12,14 +12,23 @@ export default function ResetPasswordPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [exchanging, setExchanging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
+    const errDesc = params.get("error_description");
+    if (errDesc) {
+      setError(errDesc);
+      return;
+    }
     if (code) {
+      setExchanging(true);
       const supabase = createSupabaseBrowserClient();
-      void supabase.auth.exchangeCodeForSession(code);
+      void supabase.auth
+        .exchangeCodeForSession(code)
+        .finally(() => setExchanging(false));
     }
   }, []);
 
@@ -117,8 +126,18 @@ export default function ResetPasswordPage() {
           />
         </div>
 
-        <Button type="submit" className="w-full" size="lg" disabled={loading}>
-          {loading ? (
+        <Button
+          type="submit"
+          className="w-full"
+          size="lg"
+          disabled={loading || exchanging}
+        >
+          {exchanging ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Verifying reset link...
+            </>
+          ) : loading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               Updating...

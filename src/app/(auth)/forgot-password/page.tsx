@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileKey, setTurnstileKey] = useState(0);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -23,12 +24,22 @@ export default function ForgotPasswordPage() {
       const res = await forgotPasswordAction({ email, turnstileToken });
       if (!res.ok) {
         setError(res.message ?? "Unable to process request.");
+        setTurnstileToken("");
+        setTurnstileKey((k) => k + 1);
         return;
       }
       setMessage(
         res.message ??
           "If an account exists for that email, a password reset link has been sent."
       );
+      setTurnstileToken("");
+      setTurnstileKey((k) => k + 1);
+    } catch {
+      setError(
+        "Unable to send reset request right now. Please check your connection and retry."
+      );
+      setTurnstileToken("");
+      setTurnstileKey((k) => k + 1);
     } finally {
       setLoading(false);
     }
@@ -84,6 +95,7 @@ export default function ForgotPasswordPage() {
         </div>
 
         <TurnstileWidget
+          key={turnstileKey}
           siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
           onToken={setTurnstileToken}
         />

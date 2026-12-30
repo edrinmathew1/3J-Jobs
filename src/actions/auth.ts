@@ -2,7 +2,11 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getPublicEnv } from "@/lib/env";
+import {
+  hasCustomMailTransport,
+  sendPasswordResetEmail,
+} from "@/lib/email/mailer";
+import { getPublicEnv, getServerEnv } from "@/lib/env";
 import {
   ensureCandidateProfile,
   linkGuestApplicationsForVerifiedUser,
@@ -15,6 +19,7 @@ import {
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import { redactEmail } from "@/lib/security/redact";
 import { verifyTurnstileToken } from "@/lib/security/turnstile";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   forgotPasswordSchema,
@@ -338,12 +343,84 @@ export async function forgotPasswordAction(
     };
   }
   const hdrs = await headers();
-  const requestOrigin = hdrs.get("origin");
+  const forwardedHost = hdrs.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const forwardedProto =
+    hdrs.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  const requestOrigin =
+    hdrs.get("origin") ??
+    (forwardedHost ? `${forwardedProto}://${forwardedHost}` : null);
   const baseUrl = (requestOrigin || env.NEXT_PUBLIC_APP_URL).replace(/\/$/, "");
   const redirectTo = `${baseUrl}/auth/callback?next=/reset-password`;
 
+  // Prefer custom SMTP / PHP mail webhook when configured to avoid Supabase's 2/hr built-in mail cap.
+  const serverEnv = getServerEnv();
+  if (hasCustomMailTransport() && serverEnv.SUPABASE_SERVICE_ROLE_KEY) {
+    try {
+      const admin = createSupabaseAdminClient();
+      const { data: linkData, error: linkError } =
+        await admin.auth.admin.generateLink({
+          type: "recovery",
+          email,
+          options: { redirectTo },
+        });
+      if (!linkError && linkData?.properties?.hashed_token) {
+        const directResetUrl = `${baseUrl}/auth/callback?token_hash=${encodeURIComponent(
+          linkData.properties.hashed_token
+        )}&type=recovery&next=/reset-password`;
+        const mailRes = await sendPasswordResetEmail({
+          to: email,
+          resetUrl: directResetUrl,
+        });
+        if (!mailRes.sent && !mailRes.skipped) {
+          return {
+            ok: false,
+            message:
+              "Unable to send reset email right now. Please try again shortly.",
+          };
+        }
+      }
+      return {
+        ok: true,
+        message:
+          "If an account exists for that email, a password reset link has been sent.",
+      };
+    } catch {
+      console.warn(
+        `[auth] Custom recovery email dispatch failed for ${redactEmail(email)}`
+      );
+      return {
+        ok: false,
+        message: "Unable to send reset email right now. Please try again.",
+      };
+    }
+  }
+
   const supabase = await createSupabaseServerClient();
-  await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+  const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+    email,
+    {
+      redirectTo,
+    }
+  );
+
+  if (resetError) {
+    console.warn(
+      `[auth] resetPasswordForEmail failed for ${redactEmail(email)}: ${resetError.message}`
+    );
+    const msgLower = resetError.message.toLowerCase();
+    if (resetError.status === 429 || msgLower.includes("rate limit")) {
+      return {
+        ok: false,
+        message:
+          "Password reset email limit reached right now. Please wait a bit before trying again.",
+      };
+    }
+    return {
+      ok: false,
+      message:
+        "Could not send reset email right now. Please try again or contact support.",
+    };
+  }
 
   // Generic success response (S7) regardless of whether email exists.
   return {

@@ -365,7 +365,7 @@ export function GlassAuthFlipCard({
                   </label>
                   <Link
                     href="/forgot-password"
-                    className="text-primary text-xs font-semibold hover:underline"
+                    className="text-xs font-semibold text-white underline-offset-4 hover:underline"
                   >
                     Forgot password?
                   </Link>

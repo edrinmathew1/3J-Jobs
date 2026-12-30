@@ -26,6 +26,9 @@ describe("GlassAuthFlipCard", () => {
       screen.getByRole("button", { name: "Continue with Google" })
     ).toBeInTheDocument();
 
+    const forgotLink = screen.getByRole("link", { name: /forgot password\?/i });
+    expect(forgotLink).toHaveClass("text-white");
+
     fireEvent.click(screen.getByRole("tab", { name: "Sign Up" }));
     expect(flipContainer).toHaveAttribute("data-flipped", "true");
 
