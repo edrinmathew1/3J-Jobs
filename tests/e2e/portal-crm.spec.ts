@@ -33,7 +33,7 @@ test.describe("3J Infotech Portal & CRM Security E2E", () => {
     );
 
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "3J Infotech"
+      "3J Careers"
     );
 
     const jobsRes = await page.goto("/jobs");

@@ -45,7 +45,7 @@ describe("HomePage", () => {
     render(jsx);
 
     expect(
-      screen.getByRole("heading", { name: /Build Your Career With/i })
+      screen.getByRole("heading", { name: /Build Your Future With/i })
     ).toBeInTheDocument();
     expect(
       screen.getByRole("search", { name: "Search open jobs" })
