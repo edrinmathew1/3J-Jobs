@@ -38,13 +38,12 @@ export default async function HomePage() {
             3J Infotech Solutions • Careers Portal
           </Badge>
           <h1 className="text-brand-navy text-3xl font-extrabold tracking-tight sm:text-5xl">
-            Build Your Career With{" "}
-            <span className="text-primary">3J Infotech Solutions</span>
+            Build Your Future With{" "}
+            <span className="text-primary">3J Careers</span>
           </h1>
           <p className="text-muted-foreground mx-auto mt-4 max-w-2xl text-base sm:text-lg">
-            Browse verified openings across engineering, cloud, QA, data, and
-            design. Apply in under two minutes as a guest or registered
-            candidate.
+            Browse verified openings across every department and role type.
+            Apply in under two minutes as a guest or registered candidate.
           </p>
 
           <form

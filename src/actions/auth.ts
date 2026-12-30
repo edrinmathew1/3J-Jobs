@@ -143,7 +143,7 @@ export async function signInAction(
 
   return {
     ok: true,
-    redirectTo: sanitizeRedirectPath(nextPath, "/account"),
+    redirectTo: sanitizeRedirectPath(nextPath, "/"),
   };
 }
 

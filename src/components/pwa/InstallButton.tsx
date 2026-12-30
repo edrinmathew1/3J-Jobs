@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Download, ShieldCheck, X } from "lucide-react";
 import { IOSInstallModal } from "@/components/pwa/IOSInstallModal";
@@ -164,86 +165,90 @@ export function InstallButton({
         open={iosModalOpen}
         onClose={() => setIosModalOpen(false)}
       />
-      {chromiumNoticeOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
-          role="presentation"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setChromiumNoticeOpen(false);
-            }
-          }}
-        >
+      {chromiumNoticeOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="pwa-install-privacy-title"
-            className="border-border bg-card text-card-foreground w-full max-w-md rounded-2xl border p-5 shadow-xl sm:p-6"
+            className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-4 sm:items-center"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setChromiumNoticeOpen(false);
+              }
+            }}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <ShieldCheck
-                  className="text-primary h-5 w-5 shrink-0"
-                  aria-hidden="true"
-                />
-                <h2
-                  id="pwa-install-privacy-title"
-                  className="text-brand-navy text-lg font-bold"
-                >
-                  Install 3J Jobs App
-                </h2>
-              </div>
-              <button
-                type="button"
-                aria-label="Close install notice"
-                onClick={() => setChromiumNoticeOpen(false)}
-                className="border-border text-muted-foreground hover:text-foreground inline-flex h-10 w-10 items-center justify-center rounded-md border"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="text-muted-foreground mt-3 space-y-2 text-xs leading-relaxed sm:text-sm">
-              <p>
-                Installing adds{" "}
-                <strong className="text-foreground">3J Jobs</strong> to your
-                device for faster access.
-              </p>
-              <p>
-                Offline storage caches only public job pages and the app shell.
-                Your resumes, applications, and signed download links are never
-                stored in offline cache. Essential security cookies and
-                submitted data are handled under India&apos;s DPDP Act 2023 (
-                <Link
-                  href="/privacy"
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="pwa-install-privacy-title"
+              className="border-border bg-card text-card-foreground w-full max-w-md rounded-2xl border p-5 shadow-xl sm:p-6"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck
+                    className="text-primary h-5 w-5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <h2
+                    id="pwa-install-privacy-title"
+                    className="text-brand-navy text-lg font-bold"
+                  >
+                    Install 3J Jobs App
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close install notice"
                   onClick={() => setChromiumNoticeOpen(false)}
-                  className="text-primary font-medium hover:underline"
+                  className="border-border text-muted-foreground hover:text-foreground inline-flex h-10 w-10 items-center justify-center rounded-md border"
                 >
-                  Privacy Policy
-                </Link>
-                ).
-              </p>
-            </div>
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
 
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setChromiumNoticeOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                onClick={() => void confirmChromiumInstall()}
-              >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                Continue &amp; Install
-              </Button>
+              <div className="text-muted-foreground mt-3 space-y-2 text-xs leading-relaxed sm:text-sm">
+                <p>
+                  Installing adds{" "}
+                  <strong className="text-foreground">3J Jobs</strong> to your
+                  device for faster access.
+                </p>
+                <p>
+                  Offline storage caches only public job pages and the app
+                  shell. Your resumes, applications, and signed download links
+                  are never stored in offline cache. Essential security cookies
+                  and submitted data are handled under India&apos;s DPDP Act
+                  2023 (
+                  <Link
+                    href="/privacy"
+                    onClick={() => setChromiumNoticeOpen(false)}
+                    className="text-primary font-medium hover:underline"
+                  >
+                    Privacy Policy
+                  </Link>
+                  ).
+                </p>
+              </div>
+
+              <div className="mt-5 flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setChromiumNoticeOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => void confirmChromiumInstall()}
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Continue &amp; Install
+                </Button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </>
   );
 }

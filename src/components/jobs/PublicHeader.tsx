@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Download, Menu, X } from "lucide-react";
 import { AccountMenu } from "@/components/auth/AccountMenu";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -18,7 +19,12 @@ const NAV_LINKS = [
 
 export function PublicHeader() {
   const { isSignedIn } = useAuth();
+  const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const loginHref =
+    pathname && pathname !== "/login" && pathname !== "/signup"
+      ? `/login?next=${encodeURIComponent(pathname)}`
+      : "/login";
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-300/80 bg-transparent backdrop-blur-md dark:border-white/15">
@@ -48,7 +54,7 @@ export function PublicHeader() {
             </Link>
           ))}
           {!isSignedIn && (
-            <Link href="/login">
+            <Link href={loginHref}>
               <Button variant="outline" size="sm">
                 Sign In
               </Button>
@@ -106,7 +112,7 @@ export function PublicHeader() {
             ))}
             <div className="border-border mt-2 flex flex-col gap-2 border-t pt-3">
               {!isSignedIn && (
-                <Link href="/login" onClick={() => setMobileOpen(false)}>
+                <Link href={loginHref} onClick={() => setMobileOpen(false)}>
                   <Button variant="outline" className="w-full">
                     Candidate Sign In
                   </Button>

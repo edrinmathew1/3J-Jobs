@@ -59,6 +59,7 @@ export function GlassAuthFlipCard({
   const [loginPassword, setLoginPassword] = useState("");
   const [showLoginPw, setShowLoginPw] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
+  const [loginSuccess, setLoginSuccess] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [requiresLoginTurnstile, setRequiresLoginTurnstile] = useState(false);
   const [loginTurnstileToken, setLoginTurnstileToken] = useState("");
@@ -141,8 +142,9 @@ export function GlassAuthFlipCard({
         return;
       }
 
+      setLoginSuccess(true);
       await refreshAuth();
-      router.push(res.redirectTo ?? "/account");
+      router.push(res.redirectTo ?? "/");
       router.refresh();
     } catch {
       setLoginError(
@@ -303,7 +305,7 @@ export function GlassAuthFlipCard({
               <h1 className="text-2xl font-extrabold tracking-tight text-white">
                 Welcome Back
               </h1>
-              <p className="mt-1 text-sm text-white/85">
+              <p className="mt-1 text-sm text-white">
                 Sign in to autofill applications and track your status.
               </p>
             </div>
@@ -395,9 +397,36 @@ export function GlassAuthFlipCard({
                 type="submit"
                 size="lg"
                 className="w-full"
-                disabled={loginLoading}
+                disabled={loginLoading || loginSuccess}
               >
-                {loginLoading ? (
+                {loginSuccess ? (
+                  <>
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-5 w-5 shrink-0"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <circle
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="#ffffff"
+                        strokeWidth="2"
+                        className="verify-checkmark-circle"
+                      />
+                      <path
+                        d="M7.5 12.5l3 3 6-6"
+                        stroke="#ffffff"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="verify-checkmark-path"
+                      />
+                    </svg>
+                    Sign in Successful
+                  </>
+                ) : loginLoading ? (
                   <>
                     <Loader2
                       className="h-4 w-4 animate-spin"
@@ -415,37 +444,36 @@ export function GlassAuthFlipCard({
               <>
                 <div className="my-5 flex items-center gap-3">
                   <span className="h-px flex-1 bg-white/25" />
-                  <span className="text-xs font-medium text-white/80">or</span>
+                  <span className="text-xs font-medium text-white">or</span>
                   <span className="h-px flex-1 bg-white/25" />
                 </div>
 
                 <Button
                   type="button"
                   size="lg"
-                  className="w-full"
+                  aria-label="Continue with Google"
+                  className="w-full border border-slate-200 bg-white text-slate-900 hover:bg-white/90"
                   onClick={handleGoogleLogin}
                 >
-                  <svg
-                    className="h-4 w-4 shrink-0"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <path
-                      fill="#ffffff"
-                      d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27c3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10c5.35 0 9.25-3.67 9.25-9.09c0-1.15-.15-1.81-.15-1.81Z"
-                    />
-                  </svg>
-                  Continue with Google
+                  Continue with{" "}
+                  <span className="text-[1.15em] font-semibold tracking-tight">
+                    <span className="text-[#4285F4]">G</span>
+                    <span className="text-[#EA4335]">o</span>
+                    <span className="text-[#FBBC05]">o</span>
+                    <span className="text-[#4285F4]">g</span>
+                    <span className="text-[#34A853]">l</span>
+                    <span className="text-[#EA4335]">e</span>
+                  </span>
                 </Button>
               </>
             )}
 
-            <p className="mt-6 text-center text-sm text-white/85">
+            <p className="mt-6 text-center text-sm text-white">
               New to 3J Infotech?{" "}
               <button
                 type="button"
                 onClick={() => switchMode("signup")}
-                className="font-semibold text-sky-200 hover:underline"
+                className="font-semibold text-white underline decoration-white/70 hover:underline"
               >
                 Create an account
               </button>
@@ -469,7 +497,7 @@ export function GlassAuthFlipCard({
               <h2 className="text-2xl font-extrabold tracking-tight text-white">
                 Create Candidate Account
               </h2>
-              <p className="mt-1 flex items-center justify-center gap-1 text-xs text-white/85">
+              <p className="mt-1 flex items-center justify-center gap-1 text-xs text-white">
                 <Sparkles
                   className="h-3.5 w-3.5 text-white"
                   aria-hidden="true"
@@ -812,12 +840,12 @@ export function GlassAuthFlipCard({
               )}
             </form>
 
-            <p className="mt-5 text-center text-sm text-white/85">
+            <p className="mt-5 text-center text-sm text-white">
               Already have an account?{" "}
               <button
                 type="button"
                 onClick={() => switchMode("login")}
-                className="font-semibold text-sky-200 hover:underline"
+                className="font-semibold text-white underline decoration-white/70 hover:underline"
               >
                 Sign in instead
               </button>

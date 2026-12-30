@@ -16,9 +16,9 @@ export default function PublicLayout({
       </main>
 
       <footer className="border-t border-slate-300/80 bg-transparent py-10 backdrop-blur-md dark:border-white/15">
-        <div className="text-muted-foreground mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 text-sm sm:flex-row sm:items-center sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 text-sm text-slate-900 sm:flex-row sm:items-center sm:px-6 dark:text-white">
           <div>
-            <p className="text-brand-navy font-semibold">
+            <p className="font-semibold text-slate-900 dark:text-white">
               3J Infotech Solutions
             </p>
             <p className="mt-1">

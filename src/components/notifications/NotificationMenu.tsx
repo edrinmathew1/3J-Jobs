@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Bell, BellRing, CheckCheck, ExternalLink, X } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -18,6 +19,12 @@ export interface CandidateNotificationItem {
   created_at: string;
 }
 
+function getFirstSentence(message: string): string {
+  const trimmed = message.trim();
+  const match = trimmed.match(/^.*?[.!?](?:\s|$)/);
+  return match ? match[0].trim() : trimmed;
+}
+
 export function NotificationMenu() {
   const { user, isSignedIn } = useAuth();
   const [items, setItems] = useState<CandidateNotificationItem[]>([]);
@@ -25,6 +32,8 @@ export function NotificationMenu() {
   const [toastItem, setToastItem] = useState<CandidateNotificationItem | null>(
     null
   );
+  const [selectedItem, setSelectedItem] =
+    useState<CandidateNotificationItem | null>(null);
   const [browserPermission, setBrowserPermission] = useState<
     NotificationPermission | "unsupported"
   >("unsupported");
@@ -233,7 +242,7 @@ export function NotificationMenu() {
           <div
             role="dialog"
             aria-label="Notifications menu"
-            className="border-border bg-card text-card-foreground absolute right-0 z-50 mt-2 w-80 max-w-[92vw] rounded-xl border shadow-lg sm:w-96"
+            className="border-border bg-card text-card-foreground fixed inset-x-3 top-20 z-[60] rounded-xl border shadow-lg sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-96"
           >
             <div className="border-border flex items-center justify-between border-b px-4 py-3">
               <div>
@@ -277,15 +286,16 @@ export function NotificationMenu() {
                 </p>
               ) : (
                 items.map((item) => (
-                  <Link
+                  <button
                     key={item.id}
-                    href={item.href || "/my-applications"}
+                    type="button"
                     onClick={() => {
                       void markOneRead(item.id);
+                      setSelectedItem(item);
                       setOpen(false);
                     }}
                     className={cn(
-                      "hover:bg-secondary/50 block px-4 py-3 transition-colors",
+                      "hover:bg-secondary/50 block w-full px-4 py-3 text-left transition-colors",
                       !item.is_read && "bg-primary/5"
                     )}
                   >
@@ -300,13 +310,13 @@ export function NotificationMenu() {
                         />
                       )}
                     </div>
-                    <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                      {item.message}
+                    <p className="text-muted-foreground mt-1 line-clamp-1 text-xs leading-relaxed">
+                      {getFirstSentence(item.message)}
                     </p>
                     <p className="text-muted-foreground/80 mt-1 text-[10px]">
                       {new Date(item.created_at).toLocaleString("en-IN")}
                     </p>
-                  </Link>
+                  </button>
                 ))
               )}
             </div>
@@ -325,42 +335,101 @@ export function NotificationMenu() {
         )}
       </div>
 
-      {toastItem && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="border-primary/30 bg-card text-card-foreground fixed right-4 bottom-4 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-xl border p-4 shadow-xl"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-primary text-xs font-bold uppercase">
-                {toastItem.title}
-              </p>
-              <p className="text-foreground mt-1 text-xs leading-relaxed">
-                {toastItem.message}
-              </p>
-              <Link
-                href={toastItem.href || "/my-applications"}
-                onClick={() => {
-                  void markOneRead(toastItem.id);
-                  setToastItem(null);
-                }}
-                className="text-primary mt-2 inline-block text-xs font-semibold hover:underline"
+      {toastItem &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="status"
+            aria-live="polite"
+            className="border-primary/30 bg-card text-card-foreground fixed top-20 right-4 z-[60] w-80 max-w-[calc(100vw-2rem)] rounded-xl border p-4 shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-primary text-xs font-bold uppercase">
+                  {toastItem.title}
+                </p>
+                <p className="text-foreground mt-1 text-xs leading-relaxed">
+                  {toastItem.message}
+                </p>
+                <Link
+                  href={toastItem.href || "/my-applications"}
+                  onClick={() => {
+                    void markOneRead(toastItem.id);
+                    setToastItem(null);
+                  }}
+                  className="text-primary mt-2 inline-block text-xs font-semibold hover:underline"
+                >
+                  View update →
+                </Link>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss notification"
+                onClick={() => setToastItem(null)}
+                className="text-muted-foreground hover:text-foreground rounded p-1"
               >
-                View update →
-              </Link>
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             </div>
-            <button
-              type="button"
-              aria-label="Dismiss notification"
-              onClick={() => setToastItem(null)}
-              className="text-muted-foreground hover:text-foreground rounded p-1"
+          </div>,
+          document.body
+        )}
+
+      {selectedItem &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-4 sm:items-center"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setSelectedItem(null);
+              }
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="notification-detail-title"
+              className="border-border bg-card text-card-foreground w-full max-w-md rounded-2xl border p-5 shadow-xl sm:p-6"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      )}
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2
+                    id="notification-detail-title"
+                    className="text-brand-navy text-base font-bold"
+                  >
+                    {selectedItem.title}
+                  </h2>
+                  <p className="text-muted-foreground mt-0.5 text-xs">
+                    {new Date(selectedItem.created_at).toLocaleString("en-IN")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedItem(null)}
+                  aria-label="Close notification"
+                  className="border-border text-muted-foreground hover:text-foreground inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+              <p className="text-foreground mt-4 text-sm leading-relaxed">
+                {selectedItem.message}
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <Link
+                  href={selectedItem.href || "/my-applications"}
+                  onClick={() => setSelectedItem(null)}
+                  className="bg-primary text-primary-foreground inline-flex h-10 items-center rounded-lg px-4 text-sm font-semibold"
+                >
+                  View update
+                </Link>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 }

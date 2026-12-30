@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Check, PlusSquare, Share, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,11 +25,11 @@ export function IOSInstallModal({ open, onClose }: IOSInstallModalProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-4 sm:items-center"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
@@ -132,6 +133,7 @@ export function IOSInstallModal({ open, onClose }: IOSInstallModalProps) {
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

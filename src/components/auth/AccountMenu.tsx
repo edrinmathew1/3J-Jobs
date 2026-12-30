@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { FileText, LogIn, LogOut, User, UserPlus } from "lucide-react";
 import { signOutAction } from "@/actions/auth";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -19,6 +20,11 @@ function getInitials(fullName: string | null, email: string): string {
 
 export function AccountMenu() {
   const { user, refreshAuth } = useAuth();
+  const pathname = usePathname();
+  const loginHref =
+    pathname && pathname !== "/login" && pathname !== "/signup"
+      ? `/login?next=${encodeURIComponent(pathname)}`
+      : "/login";
   const [open, setOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -162,7 +168,7 @@ export function AccountMenu() {
           ) : (
             <>
               <Link
-                href="/login"
+                href={loginHref}
                 role="menuitem"
                 onClick={() => setOpen(false)}
                 className="text-foreground hover:bg-secondary hover:text-primary flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors"
