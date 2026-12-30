@@ -26,11 +26,20 @@ import {
   type ApplicantDetailData,
 } from "@/actions/crm-applicants";
 import {
+  CheckboxFilterDropdown,
+  type CheckboxFilterOption,
+} from "@/components/admin/CheckboxFilterDropdown";
+import {
   MultiSortBar,
   type SortFieldOption,
 } from "@/components/admin/MultiSortBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  buildApplicantsExportHref,
+  filterAdminApplicants,
+  type ApplicantFilterCriteria,
+} from "@/lib/admin/filters";
 import {
   applyMultiSort,
   toggleSortKey,
@@ -86,17 +95,37 @@ const APP_STATUS_RANK: Record<ApplicationStatus, number> = {
 
 interface ApplicantsWorkspaceProps {
   initialRows: ApplicantListRow[];
+  jobs?: Array<{ id: string; title: string }>;
+  domains?: Array<{ id: string; name: string }>;
+  initialFilters?: Partial<ApplicantFilterCriteria>;
   view?: "active" | "trash";
   canPermanentDelete?: boolean;
 }
 
 export function ApplicantsWorkspace({
   initialRows,
+  jobs = [],
+  domains = [],
+  initialFilters,
   view = "active",
   canPermanentDelete = false,
 }: ApplicantsWorkspaceProps) {
   const router = useRouter();
   const [rows, setRows] = useState<ApplicantListRow[]>(initialRows);
+
+  const [q, setQ] = useState(initialFilters?.q ?? "");
+  const [selectedJobIds, setSelectedJobIds] = useState<string[]>(
+    initialFilters?.jobIds ? [...initialFilters.jobIds] : []
+  );
+  const [selectedDomainIds, setSelectedDomainIds] = useState<string[]>(
+    initialFilters?.domainIds ? [...initialFilters.domainIds] : []
+  );
+  const [selectedStatuses, setSelectedStatuses] = useState<string[]>(
+    initialFilters?.statuses ? [...initialFilters.statuses] : []
+  );
+  const [expMin, setExpMin] = useState(initialFilters?.expMin ?? "");
+  const [fromDate, setFromDate] = useState(initialFilters?.from ?? "");
+  const [toDate, setToDate] = useState(initialFilters?.to ?? "");
 
   useEffect(() => {
     setRows(initialRows);
@@ -118,19 +147,109 @@ export function ApplicantsWorkspace({
   const [resumeBusy, setResumeBusy] = useState(false);
   const [signedResumeLink, setSignedResumeLink] = useState<string | null>(null);
 
-  const sortedRows = useMemo(
-    () =>
-      applyMultiSort(rows, sortCriteria, {
-        created_at: (r) => r.created_at,
-        full_name: (r) => r.full_name,
-        job: (r) => r.job?.title ?? "",
-        domain: (r) => r.domain?.name ?? "",
-        experience_years: (r) => r.experience_years,
-        expected_salary: (r) => r.expected_salary ?? null,
-        status: (r) => APP_STATUS_RANK[r.status] ?? 99,
-      }),
-    [rows, sortCriteria]
+  const domainOptions = useMemo<CheckboxFilterOption[]>(() => {
+    const counts = new Map<string, number>();
+    const map = new Map<string, string>();
+    for (const d of domains) map.set(d.id, d.name);
+    for (const r of rows) {
+      if (r.domain?.id) {
+        if (!map.has(r.domain.id)) map.set(r.domain.id, r.domain.name);
+        counts.set(r.domain.id, (counts.get(r.domain.id) ?? 0) + 1);
+      }
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({
+      value: id,
+      label: name,
+      count: counts.get(id) ?? 0,
+    }));
+  }, [domains, rows]);
+
+  const jobOptions = useMemo<CheckboxFilterOption[]>(() => {
+    const counts = new Map<string, number>();
+    const map = new Map<string, string>();
+    for (const j of jobs) map.set(j.id, j.title);
+    for (const r of rows) {
+      if (r.job?.id) {
+        if (!map.has(r.job.id)) map.set(r.job.id, r.job.title);
+        counts.set(r.job.id, (counts.get(r.job.id) ?? 0) + 1);
+      }
+    }
+    return Array.from(map.entries()).map(([id, title]) => ({
+      value: id,
+      label: title,
+      count: counts.get(id) ?? 0,
+    }));
+  }, [jobs, rows]);
+
+  const statusOptions = useMemo<CheckboxFilterOption[]>(() => {
+    const counts = new Map<string, number>();
+    for (const r of rows) {
+      counts.set(r.status, (counts.get(r.status) ?? 0) + 1);
+    }
+    return APPLICATION_STATUSES.map((s) => ({
+      value: s,
+      label: s,
+      count: counts.get(s) ?? 0,
+    }));
+  }, [rows]);
+
+  const filterCriteria = useMemo<ApplicantFilterCriteria>(
+    () => ({
+      q,
+      jobIds: selectedJobIds,
+      domainIds: selectedDomainIds,
+      statuses: selectedStatuses,
+      expMin,
+      from: fromDate,
+      to: toDate,
+    }),
+    [
+      q,
+      selectedJobIds,
+      selectedDomainIds,
+      selectedStatuses,
+      expMin,
+      fromDate,
+      toDate,
+    ]
   );
+
+  const hasActiveFilters =
+    Boolean(q) ||
+    selectedJobIds.length > 0 ||
+    selectedDomainIds.length > 0 ||
+    selectedStatuses.length > 0 ||
+    Boolean(expMin) ||
+    Boolean(fromDate) ||
+    Boolean(toDate);
+
+  function resetFilters() {
+    setQ("");
+    setSelectedJobIds([]);
+    setSelectedDomainIds([]);
+    setSelectedStatuses([]);
+    setExpMin("");
+    setFromDate("");
+    setToDate("");
+  }
+
+  const exportHref = useMemo(
+    () => buildApplicantsExportHref({ ...filterCriteria, view }),
+    [filterCriteria, view]
+  );
+
+  const sortedRows = useMemo(() => {
+    const filtered = filterAdminApplicants(rows, filterCriteria);
+    return applyMultiSort(filtered, sortCriteria, {
+      created_at: (r) => r.created_at,
+      full_name: (r) => r.full_name,
+      job: (r) => r.job?.title ?? "",
+      domain: (r) => r.domain?.name ?? "",
+      experience_years: (r) => r.experience_years,
+      expected_salary: (r) => r.expected_salary ?? null,
+      status: (r) => APP_STATUS_RANK[r.status] ?? 99,
+    });
+  }, [rows, filterCriteria, sortCriteria]);
 
   function handleHeaderSort(
     key: ApplicantSortKey,
@@ -317,6 +436,167 @@ export function ApplicantsWorkspace({
 
   return (
     <>
+      <div className="border-border mb-4 space-y-3 border-b pb-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search name, email, phone, job, or domain..."
+            aria-label="Search applicants"
+            className="border-input bg-background h-9 min-w-[210px] flex-1 rounded-md border px-3 text-sm"
+          />
+
+          <CheckboxFilterDropdown
+            label="Domains"
+            placeholder="All domains"
+            options={domainOptions}
+            selected={selectedDomainIds}
+            onChange={setSelectedDomainIds}
+          />
+
+          <CheckboxFilterDropdown
+            label="Statuses"
+            placeholder="All statuses"
+            options={statusOptions}
+            selected={selectedStatuses}
+            onChange={setSelectedStatuses}
+          />
+
+          <CheckboxFilterDropdown
+            label="Jobs"
+            placeholder="All jobs"
+            options={jobOptions}
+            selected={selectedJobIds}
+            onChange={setSelectedJobIds}
+            searchable
+          />
+
+          <a href={exportHref} className="ml-auto">
+            <Button type="button" variant="outline" size="sm">
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Export CSV
+            </Button>
+          </a>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <input
+            type="number"
+            min="0"
+            step="0.5"
+            value={expMin}
+            onChange={(e) => setExpMin(e.target.value)}
+            placeholder="Min exp (yrs)"
+            aria-label="Minimum years of experience"
+            className="border-input bg-background h-9 w-32 rounded-md border px-3 text-sm"
+          />
+
+          <div className="flex items-center gap-1.5 text-xs">
+            <span className="text-muted-foreground">From</span>
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              aria-label="Applied from date"
+              className="border-input bg-background h-9 rounded-md border px-2.5 text-sm"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 text-xs">
+            <span className="text-muted-foreground">To</span>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              aria-label="Applied to date"
+              className="border-input bg-background h-9 rounded-md border px-2.5 text-sm"
+            />
+          </div>
+
+          <span className="text-muted-foreground text-xs">
+            Showing {sortedRows.length} of {rows.length}
+          </span>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="text-muted-foreground hover:text-foreground text-xs underline"
+            >
+              Reset filters
+            </button>
+          )}
+        </div>
+
+        {(selectedDomainIds.length > 0 ||
+          selectedStatuses.length > 0 ||
+          selectedJobIds.length > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-muted-foreground">Active filters:</span>
+            {selectedDomainIds.map((id) => {
+              const label =
+                domainOptions.find((d) => d.value === id)?.label ?? id;
+              return (
+                <button
+                  key={`domain-${id}`}
+                  type="button"
+                  onClick={() =>
+                    setSelectedDomainIds((curr) =>
+                      curr.filter((item) => item !== id)
+                    )
+                  }
+                  className="border-primary/30 bg-secondary text-brand-navy inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium"
+                >
+                  <span>Domain: {label}</span>
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              );
+            })}
+            {selectedStatuses.map((status) => (
+              <button
+                key={`status-${status}`}
+                type="button"
+                onClick={() =>
+                  setSelectedStatuses((curr) =>
+                    curr.filter((item) => item !== status)
+                  )
+                }
+                className="border-primary/30 bg-secondary text-brand-navy inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium capitalize"
+              >
+                <span>Status: {status}</span>
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            ))}
+            {selectedJobIds.map((id) => {
+              const label = jobOptions.find((j) => j.value === id)?.label ?? id;
+              return (
+                <button
+                  key={`job-${id}`}
+                  type="button"
+                  onClick={() =>
+                    setSelectedJobIds((curr) =>
+                      curr.filter((item) => item !== id)
+                    )
+                  }
+                  className="border-primary/30 bg-secondary text-brand-navy inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium"
+                >
+                  <span>Job: {label}</span>
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <MultiSortBar
+          options={APPLICANT_SORT_OPTIONS}
+          criteria={sortCriteria}
+          onChange={setSortCriteria}
+          label="Sort applicants"
+        />
+      </div>
+
       {selectedIds.length > 0 && (
         <div className="border-primary/40 bg-secondary flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3">
           <span className="text-brand-navy dark:text-foreground text-sm font-semibold">
@@ -387,15 +667,6 @@ export function ApplicantsWorkspace({
           </div>
         </div>
       )}
-
-      <div className="mb-3">
-        <MultiSortBar
-          options={APPLICANT_SORT_OPTIONS}
-          criteria={sortCriteria}
-          onChange={setSortCriteria}
-          label="Sort applicants"
-        />
-      </div>
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">

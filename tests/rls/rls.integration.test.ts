@@ -414,4 +414,35 @@ describe("Phase 1 Live Supabase RLS Integration Tests", () => {
     expect(res.ok).toBe(false);
     expect([400, 401, 403, 404]).toContain(res.status);
   });
+
+  it("isolates push_subscriptions per user and blocks anon access", async () => {
+    const endpoint = `https://push.example.com/sub-${runId}`;
+    const { error: insertErr } = await candAClient
+      .from("push_subscriptions")
+      .insert({
+        user_id: candAId,
+        endpoint,
+        p256dh:
+          "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+        auth: "tBHItJI5svbpez7KI4CCXg",
+      });
+    expect(insertErr).toBeNull();
+
+    const { data: anonRead } = await anonClient
+      .from("push_subscriptions")
+      .select("id")
+      .eq("endpoint", endpoint);
+    expect(anonRead ?? []).toHaveLength(0);
+
+    const { data: bRead } = await candBClient
+      .from("push_subscriptions")
+      .select("id")
+      .eq("endpoint", endpoint);
+    expect(bRead ?? []).toHaveLength(0);
+
+    await candAClient
+      .from("push_subscriptions")
+      .delete()
+      .eq("endpoint", endpoint);
+  });
 });

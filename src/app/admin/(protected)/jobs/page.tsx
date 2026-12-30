@@ -7,9 +7,11 @@ import {
 } from "@/components/admin/JobsWorkspace";
 import { Button } from "@/components/ui/button";
 import { getCachedCrmDomains } from "@/lib/admin/cached-lookups";
+import { parseMultiParam } from "@/lib/admin/filters";
 import { isAdminRole, requireActiveStaff } from "@/lib/auth/staff";
 import type { JobStatus } from "@/lib/supabase/database.types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { JOB_STATUSES } from "@/lib/validation/crm";
 
 export const metadata: Metadata = {
   title: "Jobs",
@@ -25,10 +27,10 @@ export default async function AdminJobsPage({
   const staff = await requireActiveStaff();
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim() : "";
-  const statusFilter =
-    typeof params.status === "string" ? params.status.trim() : "";
-  const domainFilter =
-    typeof params.domainId === "string" ? params.domainId.trim() : "";
+  const statusFilters = parseMultiParam(params.status).filter(
+    (s): s is JobStatus => (JOB_STATUSES as readonly string[]).includes(s)
+  );
+  const domainFilters = parseMultiParam(params.domainId);
 
   const supabase = await createSupabaseServerClient();
 
@@ -101,8 +103,8 @@ export default async function AdminJobsPage({
         domains={domains}
         canDelete={isAdminRole(staff.role)}
         initialQuery={q}
-        initialStatus={statusFilter}
-        initialDomainId={domainFilter}
+        initialStatuses={statusFilters}
+        initialDomainIds={domainFilters}
       />
     </div>
   );

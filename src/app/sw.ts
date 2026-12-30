@@ -102,4 +102,68 @@ self.addEventListener("message", (event) => {
   }
 });
 
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+
+  let payload: {
+    title?: string;
+    message?: string;
+    href?: string;
+    tag?: string;
+  } = {};
+
+  try {
+    payload = event.data.json() as typeof payload;
+  } catch {
+    payload = {
+      title: "3J Infotech Careers",
+      message: event.data.text(),
+    };
+  }
+
+  const title = payload.title?.trim() || "3J Infotech Careers";
+  const body = payload.message?.trim() || "You have a new application update.";
+  const url = payload.href?.trim() || "/my-applications";
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: payload.tag || "3j-job-update",
+      data: { url },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetPath =
+    (event.notification.data as { url?: string } | undefined)?.url ||
+    "/my-applications";
+  const targetUrl = new URL(targetPath, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then(async (clientList) => {
+        for (const client of clientList) {
+          if (
+            client.url.startsWith(self.location.origin) &&
+            "focus" in client
+          ) {
+            await client.focus();
+            if ("navigate" in client) {
+              await (client as WindowClient).navigate(targetUrl);
+            }
+            return;
+          }
+        }
+        if (self.clients.openWindow) {
+          await self.clients.openWindow(targetUrl);
+        }
+      })
+  );
+});
+
 serwist.addEventListeners();

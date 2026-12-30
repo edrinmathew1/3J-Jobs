@@ -2,19 +2,25 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, X } from "lucide-react";
+import {
+  CheckboxFilterDropdown,
+  type CheckboxFilterOption,
+} from "@/components/admin/CheckboxFilterDropdown";
 import { JobsTableActions } from "@/components/admin/JobsTableActions";
 import {
   MultiSortBar,
   type SortFieldOption,
 } from "@/components/admin/MultiSortBar";
 import { Badge } from "@/components/ui/badge";
+import { filterAdminJobs } from "@/lib/admin/filters";
 import {
   applyMultiSort,
   toggleSortKey,
   type SortCriterion,
 } from "@/lib/admin/sorting";
 import type { JobStatus } from "@/lib/supabase/database.types";
+import { JOB_STATUSES } from "@/lib/validation/crm";
 
 export interface CrmJobRow {
   id: string;
@@ -61,8 +67,8 @@ interface JobsWorkspaceProps {
   domains: Array<{ id: string; name: string }>;
   canDelete: boolean;
   initialQuery?: string;
-  initialStatus?: string;
-  initialDomainId?: string;
+  initialStatuses?: JobStatus[];
+  initialDomainIds?: string[];
 }
 
 export function JobsWorkspace({
@@ -70,29 +76,49 @@ export function JobsWorkspace({
   domains,
   canDelete,
   initialQuery = "",
-  initialStatus = "",
-  initialDomainId = "",
+  initialStatuses = [],
+  initialDomainIds = [],
 }: JobsWorkspaceProps) {
   const [q, setQ] = useState(initialQuery);
-  const [statusFilter, setStatusFilter] = useState(initialStatus);
-  const [domainFilter, setDomainFilter] = useState(initialDomainId);
+  const [selectedStatuses, setSelectedStatuses] =
+    useState<JobStatus[]>(initialStatuses);
+  const [selectedDomainIds, setSelectedDomainIds] =
+    useState<string[]>(initialDomainIds);
   const [sortCriteria, setSortCriteria] = useState<SortCriterion<JobSortKey>[]>(
     [{ key: "created_at", dir: "desc" }]
   );
 
-  const filteredAndSorted = useMemo(() => {
-    const cleanQ = q.trim().toLowerCase();
-    const filtered = initialJobs.filter((job) => {
-      if (statusFilter && job.status !== statusFilter) return false;
-      if (domainFilter && job.domain?.id !== domainFilter) return false;
-      if (cleanQ) {
-        const matchesTitle = job.title.toLowerCase().includes(cleanQ);
-        const matchesLocation = job.location.toLowerCase().includes(cleanQ);
-        const matchesDomain =
-          job.domain?.name.toLowerCase().includes(cleanQ) ?? false;
-        if (!matchesTitle && !matchesLocation && !matchesDomain) return false;
+  const domainOptions = useMemo<CheckboxFilterOption[]>(() => {
+    const counts = new Map<string, number>();
+    for (const job of initialJobs) {
+      if (job.domain?.id) {
+        counts.set(job.domain.id, (counts.get(job.domain.id) ?? 0) + 1);
       }
-      return true;
+    }
+    return domains.map((d) => ({
+      value: d.id,
+      label: d.name,
+      count: counts.get(d.id) ?? 0,
+    }));
+  }, [domains, initialJobs]);
+
+  const statusOptions = useMemo<CheckboxFilterOption[]>(() => {
+    const counts = new Map<string, number>();
+    for (const job of initialJobs) {
+      counts.set(job.status, (counts.get(job.status) ?? 0) + 1);
+    }
+    return JOB_STATUSES.map((s) => ({
+      value: s,
+      label: s,
+      count: counts.get(s) ?? 0,
+    }));
+  }, [initialJobs]);
+
+  const filteredAndSorted = useMemo(() => {
+    const filtered = filterAdminJobs(initialJobs, {
+      q,
+      domainIds: selectedDomainIds,
+      statuses: selectedStatuses,
     });
 
     return applyMultiSort(filtered, sortCriteria, {
@@ -104,7 +130,10 @@ export function JobsWorkspace({
       closing_date: (j) => j.closing_date ?? null,
       created_at: (j) => j.created_at,
     });
-  }, [initialJobs, q, statusFilter, domainFilter, sortCriteria]);
+  }, [initialJobs, q, selectedStatuses, selectedDomainIds, sortCriteria]);
+
+  const hasActiveFilters =
+    Boolean(q) || selectedStatuses.length > 0 || selectedDomainIds.length > 0;
 
   function handleHeaderSort(
     key: JobSortKey,
@@ -142,38 +171,27 @@ export function JobsWorkspace({
             aria-label="Search job postings"
             className="border-input bg-background h-9 min-w-[200px] flex-1 rounded-md border px-3 text-sm"
           />
-          <select
-            value={domainFilter}
-            onChange={(e) => setDomainFilter(e.target.value)}
-            aria-label="Filter by domain"
-            className="border-input bg-background h-9 rounded-md border px-3 text-sm"
-          >
-            <option value="">All domains</option>
-            {domains.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            aria-label="Filter by status"
-            className="border-input bg-background h-9 rounded-md border px-3 text-sm"
-          >
-            <option value="">All statuses</option>
-            <option value="draft">Draft</option>
-            <option value="published">Published</option>
-            <option value="closed">Closed</option>
-            <option value="archived">Archived</option>
-          </select>
-          {(q || statusFilter || domainFilter) && (
+          <CheckboxFilterDropdown
+            label="Domains"
+            placeholder="All domains"
+            options={domainOptions}
+            selected={selectedDomainIds}
+            onChange={setSelectedDomainIds}
+          />
+          <CheckboxFilterDropdown
+            label="Statuses"
+            placeholder="All statuses"
+            options={statusOptions}
+            selected={selectedStatuses}
+            onChange={(vals) => setSelectedStatuses(vals as JobStatus[])}
+          />
+          {hasActiveFilters && (
             <button
               type="button"
               onClick={() => {
                 setQ("");
-                setStatusFilter("");
-                setDomainFilter("");
+                setSelectedStatuses([]);
+                setSelectedDomainIds([]);
               }}
               className="text-muted-foreground hover:text-foreground text-xs underline"
             >
@@ -181,6 +199,45 @@ export function JobsWorkspace({
             </button>
           )}
         </div>
+
+        {(selectedDomainIds.length > 0 || selectedStatuses.length > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-muted-foreground">Active filters:</span>
+            {selectedDomainIds.map((id) => {
+              const name = domains.find((d) => d.id === id)?.name ?? id;
+              return (
+                <button
+                  key={`domain-${id}`}
+                  type="button"
+                  onClick={() =>
+                    setSelectedDomainIds((curr) =>
+                      curr.filter((item) => item !== id)
+                    )
+                  }
+                  className="border-primary/30 bg-secondary text-brand-navy inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium"
+                >
+                  <span>Domain: {name}</span>
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              );
+            })}
+            {selectedStatuses.map((status) => (
+              <button
+                key={`status-${status}`}
+                type="button"
+                onClick={() =>
+                  setSelectedStatuses((curr) =>
+                    curr.filter((item) => item !== status)
+                  )
+                }
+                className="border-primary/30 bg-secondary text-brand-navy inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium capitalize"
+              >
+                <span>Status: {status}</span>
+                <X className="h-3 w-3" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        )}
 
         <MultiSortBar
           options={JOB_SORT_OPTIONS}

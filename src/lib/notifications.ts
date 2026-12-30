@@ -1,5 +1,6 @@
 import "server-only";
 import { after } from "next/server";
+import { sendWebPushToUsers } from "@/lib/push";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type {
   ApplicationStatus,
@@ -132,7 +133,11 @@ export async function notifyApplicationsChange(params: {
       });
 
     if (payloads.length > 0) {
-      await admin.from("notifications").insert(payloads);
+      const { data: inserted } = await admin
+        .from("notifications")
+        .insert(payloads)
+        .select("id, user_id, title, message, href");
+      await sendWebPushToUsers(inserted ?? payloads);
     }
   } catch {
     // Non-blocking: never fail primary CRM mutations on notification delivery errors.
@@ -163,14 +168,20 @@ export async function insertSingleCandidateNotification(payload: {
 }): Promise<void> {
   try {
     const admin = createSupabaseAdminClient();
-    await admin.from("notifications").insert({
+    const record = {
       user_id: payload.user_id,
       application_id: payload.application_id,
       type: payload.type,
       title: payload.title,
       message: payload.message,
       href: payload.href ?? "/my-applications",
-    });
+    };
+    const { data: inserted } = await admin
+      .from("notifications")
+      .insert(record)
+      .select("id, user_id, title, message, href")
+      .maybeSingle();
+    await sendWebPushToUsers(inserted ? [inserted] : [record]);
   } catch {
     // Ignore safely in unit tests or missing notification table.
   }

@@ -255,10 +255,21 @@ test.describe("CRM <-> Website Full Bidirectional Integration & Analytics", () =
       await crmPage.getByRole("link", { name: "Last 7 days" }).click();
       await expect(crmPage).toHaveURL(/range=7d/, { timeout: 15_000 });
 
-      // 6. Verify Applicants Workspace Multi-sort, Drawer, Note, and Secure Resume Download
+      // 6. Verify Applicants Workspace Multi-filter (checkboxes), Multi-sort, Drawer, Note, and Secure Resume Download
       await crmPage.goto(
         `/admin/applicants?q=${encodeURIComponent(candidateEmail)}`
       );
+      await crmPage.getByRole("button", { name: "Filter by Statuses" }).click();
+      const statusGroup = crmPage.getByRole("group", {
+        name: "Statuses options",
+      });
+      await statusGroup.getByText("shortlisted").click();
+      await statusGroup.getByText("new").click();
+      await crmPage.keyboard.press("Escape");
+      await expect(
+        crmPage.getByRole("button", { name: /status: shortlisted/i })
+      ).toBeVisible();
+
       await crmPage.getByLabel("Add sort criterion").selectOption("domain");
       await expect(crmPage.getByText(/Reset sort/i)).toBeVisible();
 
@@ -313,8 +324,15 @@ test.describe("CRM <-> Website Full Bidirectional Integration & Analytics", () =
 
       // 7. Close the job in CRM -> verify Website /apply blocks further submissions
       await crmPage.goto(`/admin/jobs?q=${encodeURIComponent(jobTitle)}`);
+      await crmPage.getByRole("button", { name: "Filter by Statuses" }).click();
+      await crmPage
+        .getByRole("group", { name: "Statuses options" })
+        .getByText("published")
+        .click();
+      await crmPage.keyboard.press("Escape");
       const row = crmPage.locator("tr", { hasText: jobTitle });
       await row.getByRole("button", { name: "Close" }).click();
+      await crmPage.getByRole("button", { name: "Reset filters" }).click();
       await expect(row.getByText("closed")).toBeVisible({ timeout: 15_000 });
 
       const closedDetailRes = await webPage.goto(`/jobs/${jobSlug}`);

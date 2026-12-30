@@ -15,6 +15,7 @@ const publicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.string().min(1).optional(),
   NEXT_PUBLIC_SENTRY_DSN: z.string().optional(),
+  NEXT_PUBLIC_VAPID_PUBLIC_KEY: z.string().min(1).optional(),
 });
 
 const serverEnvSchema = publicEnvSchema.extend({
@@ -35,6 +36,11 @@ const serverEnvSchema = publicEnvSchema.extend({
   REJECTED_RETENTION_MONTHS: z.coerce.number().int().min(1).max(60).default(12),
   CRON_SECRET: z.string().min(1).optional(),
   REVALIDATE_SECRET: z.string().min(1).optional(),
+  VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+  VAPID_SUBJECT: z
+    .string()
+    .min(1)
+    .default("mailto:careers@3jinfotechsolutions.com"),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
@@ -51,6 +57,7 @@ export function getPublicEnv(
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
     NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
+    NEXT_PUBLIC_VAPID_PUBLIC_KEY: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
   }
 ): PublicEnv {
   return publicEnvSchema.parse({
@@ -64,6 +71,8 @@ export function getPublicEnv(
     NEXT_PUBLIC_TURNSTILE_SITE_KEY:
       source.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined,
     NEXT_PUBLIC_SENTRY_DSN: source.NEXT_PUBLIC_SENTRY_DSN || undefined,
+    NEXT_PUBLIC_VAPID_PUBLIC_KEY:
+      source.NEXT_PUBLIC_VAPID_PUBLIC_KEY || undefined,
   });
 }
 
@@ -86,6 +95,8 @@ export function getServerEnv(
     NEXT_PUBLIC_TURNSTILE_SITE_KEY:
       source.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined,
     NEXT_PUBLIC_SENTRY_DSN: source.NEXT_PUBLIC_SENTRY_DSN || undefined,
+    NEXT_PUBLIC_VAPID_PUBLIC_KEY:
+      source.NEXT_PUBLIC_VAPID_PUBLIC_KEY || undefined,
     SUPABASE_SERVICE_ROLE_KEY: source.SUPABASE_SERVICE_ROLE_KEY || undefined,
     SUPABASE_DB_URL: source.SUPABASE_DB_URL || undefined,
     SMTP_HOST: source.SMTP_HOST || undefined,
@@ -103,5 +114,7 @@ export function getServerEnv(
     REJECTED_RETENTION_MONTHS: source.REJECTED_RETENTION_MONTHS || undefined,
     CRON_SECRET: source.CRON_SECRET || undefined,
     REVALIDATE_SECRET: source.REVALIDATE_SECRET || undefined,
+    VAPID_PRIVATE_KEY: source.VAPID_PRIVATE_KEY || undefined,
+    VAPID_SUBJECT: source.VAPID_SUBJECT || undefined,
   });
 }
