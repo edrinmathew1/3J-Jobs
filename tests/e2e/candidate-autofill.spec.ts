@@ -89,7 +89,8 @@ test.describe("Candidate signup, verify, account, and apply autofill flow", () =
     await page.locator("#login-password").fill(candidatePassword);
     await page.getByRole("button", { name: /^sign in$/i }).click();
 
-    await expect(page).toHaveURL(/\/account/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
+    await page.goto("/account");
     await expect(page.locator("#prof-name")).toHaveValue("E2E Candidate", {
       timeout: 15_000,
     });
