@@ -59,6 +59,7 @@ export function GlassAuthFlipCard({
   const [loginPassword, setLoginPassword] = useState("");
   const [showLoginPw, setShowLoginPw] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [loginSuccess, setLoginSuccess] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [requiresLoginTurnstile, setRequiresLoginTurnstile] = useState(false);
@@ -102,20 +103,29 @@ export function GlassAuthFlipCard({
 
   async function handleGoogleLogin() {
     setLoginError(null);
+    setGoogleLoading(true);
     try {
       const supabase = createSupabaseBrowserClient();
       const callbackUrl = `${window.location.origin}/auth/callback?next=${encodeURIComponent(
-        nextPath || "/account"
+        nextPath || "/"
       )}`;
-      const { error } = await supabase.auth.signInWithOAuth({
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: callbackUrl },
       });
       if (error) {
-        setLoginError("Google sign-in is unavailable right now.");
+        setLoginError(
+          error.message || "Google sign-in is unavailable right now."
+        );
+        setGoogleLoading(false);
+        return;
+      }
+      if (data?.url) {
+        window.location.assign(data.url);
       }
     } catch {
       setLoginError("Google sign-in is not configured yet.");
+      setGoogleLoading(false);
     }
   }
 
@@ -452,18 +462,31 @@ export function GlassAuthFlipCard({
                   type="button"
                   size="lg"
                   aria-label="Continue with Google"
+                  disabled={googleLoading || loginLoading || loginSuccess}
                   className="w-full border border-slate-200 bg-white text-slate-900 hover:bg-white/90"
                   onClick={handleGoogleLogin}
                 >
-                  Continue with{" "}
-                  <span className="text-[1.15em] font-semibold tracking-tight">
-                    <span className="text-[#4285F4]">G</span>
-                    <span className="text-[#EA4335]">o</span>
-                    <span className="text-[#FBBC05]">o</span>
-                    <span className="text-[#4285F4]">g</span>
-                    <span className="text-[#34A853]">l</span>
-                    <span className="text-[#EA4335]">e</span>
-                  </span>
+                  {googleLoading ? (
+                    <>
+                      <Loader2
+                        className="h-4 w-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                      Connecting to Google...
+                    </>
+                  ) : (
+                    <>
+                      Continue with{" "}
+                      <span className="text-[1.15em] font-semibold tracking-tight">
+                        <span className="text-[#4285F4]">G</span>
+                        <span className="text-[#EA4335]">o</span>
+                        <span className="text-[#FBBC05]">o</span>
+                        <span className="text-[#4285F4]">g</span>
+                        <span className="text-[#34A853]">l</span>
+                        <span className="text-[#EA4335]">e</span>
+                      </span>
+                    </>
+                  )}
                 </Button>
               </>
             )}
