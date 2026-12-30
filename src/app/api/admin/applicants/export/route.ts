@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { parseMultiParam } from "@/lib/admin/filters";
 import { verifyActiveStaffApiRequest } from "@/lib/auth/staff";
 import { recordAuditLog } from "@/lib/security/audit";
 import { buildCsvDocument } from "@/lib/security/csv";
 import { sanitizeFilterSearch } from "@/lib/security/redact";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { ApplicationStatus } from "@/lib/supabase/database.types";
+import { APPLICATION_STATUSES } from "@/lib/validation/crm";
 
 export const dynamic = "force-dynamic";
 
@@ -18,37 +21,50 @@ export async function GET(request: NextRequest) {
 
   const supabase = await createSupabaseServerClient();
   const sp = request.nextUrl.searchParams;
+  const view = sp.get("view") === "trash" ? "trash" : "active";
   const q = sp.get("q")?.trim() ?? "";
-  const jobId = sp.get("jobId")?.trim() ?? "";
-  const domainId = sp.get("domainId")?.trim() ?? "";
-  const status = sp.get("status")?.trim() ?? "";
+  const jobIds = parseMultiParam(sp.getAll("jobId")).filter(
+    (id) => uuidSchema.safeParse(id).success
+  );
+  const domainIds = parseMultiParam(sp.getAll("domainId")).filter(
+    (id) => uuidSchema.safeParse(id).success
+  );
+  const statuses = parseMultiParam(sp.getAll("status")).filter(
+    (s): s is ApplicationStatus =>
+      (APPLICATION_STATUSES as readonly string[]).includes(s)
+  );
+  const expMin = sp.get("expMin")?.trim() ?? "";
+  const from = sp.get("from")?.trim() ?? "";
+  const to = sp.get("to")?.trim() ?? "";
 
   let query = supabase
     .from("applications")
     .select(
       "id, full_name, email, phone, experience_years, qualification, expected_salary, salary_currency, salary_period, additional_remarks, status, consent_at, created_at, job:jobs(title), domain:domains(name)"
     )
-    .is("deleted_at", null)
     .order("created_at", { ascending: false })
     .limit(5000);
 
-  if (jobId && uuidSchema.safeParse(jobId).success) {
-    query = query.eq("job_id", jobId);
+  if (view === "trash") {
+    query = query.not("deleted_at", "is", null);
+  } else {
+    query = query.is("deleted_at", null);
   }
-  if (domainId && uuidSchema.safeParse(domainId).success) {
-    query = query.eq("domain_id", domainId);
+
+  if (jobIds.length > 0) {
+    query = query.in("job_id", jobIds);
   }
-  if (
-    status === "new" ||
-    status === "reviewed" ||
-    status === "shortlisted" ||
-    status === "interview" ||
-    status === "offered" ||
-    status === "hired" ||
-    status === "rejected"
-  ) {
-    query = query.eq("status", status);
+  if (domainIds.length > 0) {
+    query = query.in("domain_id", domainIds);
   }
+  if (statuses.length > 0) {
+    query = query.in("status", statuses);
+  }
+  if (expMin && !Number.isNaN(Number(expMin))) {
+    query = query.gte("experience_years", Number(expMin));
+  }
+  if (from) query = query.gte("created_at", `${from}T00:00:00Z`);
+  if (to) query = query.lte("created_at", `${to}T23:59:59Z`);
   if (q) {
     const safeQ = sanitizeFilterSearch(q);
     if (safeQ) {

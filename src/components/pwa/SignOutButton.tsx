@@ -4,10 +4,13 @@ import { useTransition } from "react";
 import { LogOut } from "lucide-react";
 import { signOutAction } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
+import { unsubscribeDeviceFromWebPush } from "@/lib/pwa/push-client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export async function clearPwaRuntimeCaches(): Promise<void> {
   if (typeof window === "undefined") return;
+
+  await unsubscribeDeviceFromWebPush();
 
   try {
     if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {

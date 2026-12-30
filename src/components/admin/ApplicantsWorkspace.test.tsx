@@ -68,9 +68,43 @@ const rows: ApplicantListRow[] = [
     job: { id: "j1", title: "Next.js Engineer" },
     domain: { id: "d1", name: "Software Engineering" },
   },
+  {
+    id: "app-2",
+    full_name: "Rahul Nair",
+    email: "rahul@example.com",
+    phone: "+919876543211",
+    experience_years: 6,
+    qualification: "M.Tech",
+    status: "shortlisted",
+    created_at: "2026-12-21T10:00:00Z",
+    job: { id: "j2", title: "Cloud Architect" },
+    domain: { id: "d2", name: "Cloud & DevOps" },
+  },
 ];
 
 describe("ApplicantsWorkspace", () => {
+  it("supports multi-select checkbox filtering for domains and statuses and syncs Export CSV link", async () => {
+    render(<ApplicantsWorkspace initialRows={rows} />);
+
+    expect(screen.getByText("Ananya Krishnan")).toBeInTheDocument();
+    expect(screen.getByText("Rahul Nair")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Filter by Statuses" }));
+    const group = screen.getByRole("group", { name: "Statuses options" });
+    fireEvent.click(
+      group.querySelector('input[type="checkbox"]') as HTMLInputElement
+    );
+
+    expect(screen.getByText("Ananya Krishnan")).toBeInTheDocument();
+    expect(screen.queryByText("Rahul Nair")).not.toBeInTheDocument();
+
+    const exportLink = screen.getByRole("link", { name: /export csv/i });
+    expect(exportLink).toHaveAttribute(
+      "href",
+      expect.stringContaining("status=new")
+    );
+  });
+
   it("supports bulk status selection and opens the detail drawer", async () => {
     render(<ApplicantsWorkspace initialRows={rows} />);
 
@@ -80,7 +114,7 @@ describe("ApplicantsWorkspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply Bulk Status" }));
     await waitFor(() => expect(updateStatusMock).toHaveBeenCalledTimes(1));
 
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Ananya Krishnan$/ }));
     await waitFor(() =>
       expect(
         screen.getByRole("dialog", { name: "Applicant details" })
@@ -91,7 +125,7 @@ describe("ApplicantsWorkspace", () => {
   });
 
   it("moves an application to trash and supports restoring or permanently deleting from trash", async () => {
-    render(<ApplicantsWorkspace initialRows={rows} view="active" />);
+    render(<ApplicantsWorkspace initialRows={[rows[0]!]} view="active" />);
     fireEvent.click(screen.getByLabelText("Move Ananya Krishnan to trash"));
     await waitFor(() =>
       expect(moveTrashMock).toHaveBeenCalledWith({ applicationIds: ["app-1"] })
@@ -99,7 +133,7 @@ describe("ApplicantsWorkspace", () => {
 
     render(
       <ApplicantsWorkspace
-        initialRows={rows}
+        initialRows={[rows[0]!]}
         view="trash"
         canPermanentDelete={true}
       />

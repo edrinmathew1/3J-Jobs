@@ -4,6 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell, BellRing, CheckCheck, ExternalLink, X } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import {
+  isIosDevice,
+  isStandalonePwa,
+  showForegroundBrowserNotification,
+  subscribeDeviceToWebPush,
+  supportsWebPush,
+} from "@/lib/pwa/push-client";
 import type { NotificationType } from "@/lib/supabase/database.types";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -28,15 +35,33 @@ export function NotificationMenu() {
   const [browserPermission, setBrowserPermission] = useState<
     NotificationPermission | "unsupported"
   >("unsupported");
+  const [iosNeedsInstallForPush, setIosNeedsInstallForPush] = useState(false);
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushError, setPushError] = useState<string | null>(null);
+  const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && "Notification" in window) {
-      setBrowserPermission(window.Notification.permission);
+    if (typeof window === "undefined") return;
+    if (isIosDevice() && !isStandalonePwa()) {
+      setIosNeedsInstallForPush(true);
     }
-  }, []);
+    if ("Notification" in window) {
+      setBrowserPermission(window.Notification.permission);
+      if (
+        isSignedIn &&
+        window.Notification.permission === "granted" &&
+        supportsWebPush() &&
+        vapidPublicKey
+      ) {
+        void subscribeDeviceToWebPush(vapidPublicKey).then((res) => {
+          if (res.subscribed) setPushSubscribed(true);
+        });
+      }
+    }
+  }, [isSignedIn, vapidPublicKey]);
 
   const loadNotifications = useCallback(async () => {
     if (!user?.id) {
@@ -98,14 +123,12 @@ export function NotificationMenu() {
               "Notification" in window &&
               window.Notification.permission === "granted"
             ) {
-              try {
-                new window.Notification(incoming.title, {
-                  body: incoming.message,
-                  icon: "/icons/icon-192.png",
-                });
-              } catch {
-                // Ignore browser notification errors in restricted contexts.
-              }
+              void showForegroundBrowserNotification({
+                id: incoming.id,
+                title: incoming.title,
+                message: incoming.message,
+                href: incoming.href,
+              });
             }
           }
         )
@@ -189,14 +212,27 @@ export function NotificationMenu() {
     }
   }
 
-  async function requestBrowserAlerts() {
+  function requestBrowserAlerts() {
     if (typeof window === "undefined" || !("Notification" in window)) return;
-    try {
-      const res = await window.Notification.requestPermission();
-      setBrowserPermission(res);
-    } catch {
-      // Ignore permission rejection
-    }
+    setPushError(null);
+    // Call requestPermission() synchronously in the tap handler (required for iOS Safari PWAs).
+    window.Notification.requestPermission()
+      .then(async (res) => {
+        setBrowserPermission(res);
+        if (res === "granted") {
+          const subRes = await subscribeDeviceToWebPush(vapidPublicKey);
+          if (subRes.subscribed) {
+            setPushSubscribed(true);
+          } else if (subRes.reason === "service_worker_unavailable") {
+            setPushError(
+              "Install app / use production build for closed-app push alerts."
+            );
+          }
+        }
+      })
+      .catch(() => {
+        setPushError("Could not enable notifications on this browser.");
+      });
   }
 
   return (
@@ -254,19 +290,69 @@ export function NotificationMenu() {
               )}
             </div>
 
-            {browserPermission === "default" && (
+            {iosNeedsInstallForPush ? (
               <div className="border-border bg-secondary/40 flex items-center justify-between gap-2 border-b px-4 py-2 text-xs">
                 <span className="text-muted-foreground">
-                  Get instant browser alerts for status changes
+                  On iPhone/iPad, install via{" "}
+                  <strong>Add to Home Screen</strong> for mobile push alerts.
+                </span>
+                <Link
+                  href="/install-app"
+                  onClick={() => setOpen(false)}
+                  className="text-primary shrink-0 font-semibold hover:underline"
+                >
+                  Install
+                </Link>
+              </div>
+            ) : browserPermission === "default" ? (
+              <div className="border-border bg-secondary/40 flex items-center justify-between gap-2 border-b px-4 py-2 text-xs">
+                <span className="text-muted-foreground">
+                  Enable push alerts (works even when closed)
                 </span>
                 <button
                   type="button"
-                  onClick={() => void requestBrowserAlerts()}
+                  onClick={requestBrowserAlerts}
                   className="text-primary inline-flex shrink-0 items-center gap-1 font-semibold hover:underline"
                 >
                   <BellRing className="h-3 w-3" aria-hidden="true" />
                   Enable
                 </button>
+              </div>
+            ) : browserPermission === "denied" ? (
+              <div className="border-border bg-destructive/10 text-destructive border-b px-4 py-2 text-[11px]">
+                Push alerts are blocked in browser or device settings.
+              </div>
+            ) : browserPermission === "granted" &&
+              supportsWebPush() &&
+              vapidPublicKey &&
+              !pushSubscribed ? (
+              <div className="border-border bg-secondary/40 flex items-center justify-between gap-2 border-b px-4 py-2 text-xs">
+                <span className="text-muted-foreground">
+                  Sync this device for background push alerts
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void subscribeDeviceToWebPush(vapidPublicKey).then(
+                      (res) => {
+                        if (res.subscribed) setPushSubscribed(true);
+                      }
+                    );
+                  }}
+                  className="text-primary shrink-0 font-semibold hover:underline"
+                >
+                  Activate
+                </button>
+              </div>
+            ) : pushSubscribed ? (
+              <div className="border-border bg-primary/5 text-primary border-b px-4 py-1.5 text-[11px] font-medium">
+                Push alerts enabled on this device
+              </div>
+            ) : null}
+
+            {pushError && (
+              <div className="border-border bg-secondary/50 text-muted-foreground border-b px-4 py-1.5 text-[11px]">
+                {pushError}
               </div>
             )}
 
