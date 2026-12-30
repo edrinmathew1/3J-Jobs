@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getPublicEnv } from "@/lib/env";
 import {
@@ -337,7 +337,10 @@ export async function forgotPasswordAction(
         "Server configuration error: Supabase environment variables are missing.",
     };
   }
-  const redirectTo = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/auth/callback?next=/reset-password`;
+  const hdrs = await headers();
+  const requestOrigin = hdrs.get("origin");
+  const baseUrl = (requestOrigin || env.NEXT_PUBLIC_APP_URL).replace(/\/$/, "");
+  const redirectTo = `${baseUrl}/auth/callback?next=/reset-password`;
 
   const supabase = await createSupabaseServerClient();
   await supabase.auth.resetPasswordForEmail(email, { redirectTo });

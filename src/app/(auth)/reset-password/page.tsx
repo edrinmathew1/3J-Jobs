@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, Loader2 } from "lucide-react";
 import { resetPasswordAction } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -13,6 +14,15 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    if (code) {
+      const supabase = createSupabaseBrowserClient();
+      void supabase.auth.exchangeCodeForSession(code);
+    }
+  }, []);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -20,6 +30,23 @@ export default function ResetPasswordPage() {
     try {
       const res = await resetPasswordAction({ password, confirmPassword });
       if (!res.ok) {
+        // If the reset link used a URL hash (#access_token=...), the session
+        // only exists in the browser client—try updating via browser client.
+        const supabase = createSupabaseBrowserClient();
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData.session) {
+          const { error: browserErr } = await supabase.auth.updateUser({
+            password,
+          });
+          if (!browserErr) {
+            router.push("/account");
+            router.refresh();
+            return;
+          }
+          setError(browserErr.message || "Unable to update password.");
+          return;
+        }
+
         setError(res.message ?? "Unable to update password.");
         return;
       }
