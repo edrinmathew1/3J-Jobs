@@ -27,28 +27,34 @@ describe("DashboardChartsAndBoard", () => {
     },
   ];
 
-  const analytics = computeDashboardAnalytics({
-    jobs: [
-      {
-        id: "j1",
-        title: "Full-Stack Engineer",
-        slug: "full-stack-engineer",
-        status: "published",
-        openings: 2,
-        closing_date: "2027-01-30",
-        created_at: "2026-12-01T10:00:00Z",
-      },
-    ],
-    applications,
-    range: "30d",
-    now: new Date("2026-12-21T12:00:00Z"),
-  });
+  const analytics = computeDashboardAnalytics(
+    {
+      jobs: [
+        {
+          applicantCount: 1,
+          id: "j1",
+          title: "Full-Stack Engineer",
+          slug: "full-stack-engineer",
+          status: "published",
+          openings: 2,
+          closing_date: "2027-01-30",
+          created_at: "2026-12-01T10:00:00Z",
+        },
+      ],
+      stages: { new: 1 },
+      previous: {},
+      today: "2026-12-21",
+      trend: { "2026-12-20": 1 },
+    },
+    "30d"
+  );
 
   it("renders trend SVG chart, recent activity tabs, and switches between Board, List, and Jobs views", () => {
     render(
       <DashboardChartsAndBoard
         analytics={analytics}
         initialApplications={applications}
+        counts={{ new: 1 }}
       />
     );
 

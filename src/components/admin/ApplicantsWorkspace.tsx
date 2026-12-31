@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition, useRef } from "react";
+import { ApplicantExport } from "./ApplicantExport";
+import {
+  PAGE_SIZE,
+  defaultOrder,
+  encodeSort,
+  type ApplicantSortKey,
+} from "@/lib/admin/applicant-options";
 import { useRouter } from "next/navigation";
 import {
   ArrowDown,
@@ -37,14 +44,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   buildApplicantsExportHref,
-  filterAdminApplicants,
   type ApplicantFilterCriteria,
 } from "@/lib/admin/filters";
-import {
-  applyMultiSort,
-  toggleSortKey,
-  type SortCriterion,
-} from "@/lib/admin/sorting";
+import { toggleSortKey, type SortCriterion } from "@/lib/admin/sorting";
 import type { ApplicationStatus } from "@/lib/supabase/database.types";
 import { APPLICATION_STATUSES } from "@/lib/validation/crm";
 
@@ -64,15 +66,6 @@ export interface ApplicantListRow {
   domain: { id: string; name: string } | null;
 }
 
-type ApplicantSortKey =
-  | "created_at"
-  | "full_name"
-  | "job"
-  | "domain"
-  | "experience_years"
-  | "expected_salary"
-  | "status";
-
 const APPLICANT_SORT_OPTIONS: readonly SortFieldOption<ApplicantSortKey>[] = [
   { key: "created_at", label: "Applied Date", defaultDir: "desc" },
   { key: "domain", label: "Domain", defaultDir: "asc" },
@@ -83,18 +76,11 @@ const APPLICANT_SORT_OPTIONS: readonly SortFieldOption<ApplicantSortKey>[] = [
   { key: "full_name", label: "Candidate Name", defaultDir: "asc" },
 ];
 
-const APP_STATUS_RANK: Record<ApplicationStatus, number> = {
-  new: 1,
-  reviewed: 2,
-  shortlisted: 3,
-  interview: 4,
-  offered: 5,
-  hired: 6,
-  rejected: 7,
-};
-
 interface ApplicantsWorkspaceProps {
   initialRows: ApplicantListRow[];
+  total?: number;
+  page?: number;
+  initialOrder?: SortCriterion<ApplicantSortKey>[];
   jobs?: Array<{ id: string; title: string }>;
   domains?: Array<{ id: string; name: string }>;
   initialFilters?: Partial<ApplicantFilterCriteria>;
@@ -104,6 +90,9 @@ interface ApplicantsWorkspaceProps {
 
 export function ApplicantsWorkspace({
   initialRows,
+  total = initialRows.length,
+  page = 1,
+  initialOrder = defaultOrder,
   jobs = [],
   domains = [],
   initialFilters,
@@ -132,9 +121,8 @@ export function ApplicantsWorkspace({
     setSelectedIds([]);
   }, [initialRows]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [sortCriteria, setSortCriteria] = useState<
-    SortCriterion<ApplicantSortKey>[]
-  >([{ key: "created_at", dir: "desc" }]);
+  const [sortCriteria, setSortCriteria] =
+    useState<SortCriterion<ApplicantSortKey>[]>(initialOrder);
   const [bulkStatus, setBulkStatus] = useState<ApplicationStatus>("reviewed");
   const [bulkSaving, setBulkSaving] = useState(false);
 
@@ -147,51 +135,17 @@ export function ApplicantsWorkspace({
   const [resumeBusy, setResumeBusy] = useState(false);
   const [signedResumeLink, setSignedResumeLink] = useState<string | null>(null);
 
-  const domainOptions = useMemo<CheckboxFilterOption[]>(() => {
-    const counts = new Map<string, number>();
-    const map = new Map<string, string>();
-    for (const d of domains) map.set(d.id, d.name);
-    for (const r of rows) {
-      if (r.domain?.id) {
-        if (!map.has(r.domain.id)) map.set(r.domain.id, r.domain.name);
-        counts.set(r.domain.id, (counts.get(r.domain.id) ?? 0) + 1);
-      }
-    }
-    return Array.from(map.entries()).map(([id, name]) => ({
-      value: id,
-      label: name,
-      count: counts.get(id) ?? 0,
-    }));
-  }, [domains, rows]);
-
-  const jobOptions = useMemo<CheckboxFilterOption[]>(() => {
-    const counts = new Map<string, number>();
-    const map = new Map<string, string>();
-    for (const j of jobs) map.set(j.id, j.title);
-    for (const r of rows) {
-      if (r.job?.id) {
-        if (!map.has(r.job.id)) map.set(r.job.id, r.job.title);
-        counts.set(r.job.id, (counts.get(r.job.id) ?? 0) + 1);
-      }
-    }
-    return Array.from(map.entries()).map(([id, title]) => ({
-      value: id,
-      label: title,
-      count: counts.get(id) ?? 0,
-    }));
-  }, [jobs, rows]);
-
-  const statusOptions = useMemo<CheckboxFilterOption[]>(() => {
-    const counts = new Map<string, number>();
-    for (const r of rows) {
-      counts.set(r.status, (counts.get(r.status) ?? 0) + 1);
-    }
-    return APPLICATION_STATUSES.map((s) => ({
-      value: s,
-      label: s,
-      count: counts.get(s) ?? 0,
-    }));
-  }, [rows]);
+  const domainOptions: CheckboxFilterOption[] = domains.map((d) => ({
+    value: d.id,
+    label: d.name,
+  }));
+  const jobOptions: CheckboxFilterOption[] = jobs.map((j) => ({
+    value: j.id,
+    label: j.title,
+  }));
+  const statusOptions: CheckboxFilterOption[] = APPLICATION_STATUSES.map(
+    (s) => ({ value: s, label: s })
+  );
 
   const filterCriteria = useMemo<ApplicantFilterCriteria>(
     () => ({
@@ -233,23 +187,99 @@ export function ApplicantsWorkspace({
     setToDate("");
   }
 
-  const exportHref = useMemo(
-    () => buildApplicantsExportHref({ ...filterCriteria, view }),
-    [filterCriteria, view]
+  const sortedRows = rows;
+  const [pending, startTransition] = useTransition();
+  const params = new URLSearchParams(
+    buildApplicantsExportHref({ ...filterCriteria, view }).split("?")[1]
   );
-
-  const sortedRows = useMemo(() => {
-    const filtered = filterAdminApplicants(rows, filterCriteria);
-    return applyMultiSort(filtered, sortCriteria, {
-      created_at: (r) => r.created_at,
-      full_name: (r) => r.full_name,
-      job: (r) => r.job?.title ?? "",
-      domain: (r) => r.domain?.name ?? "",
-      experience_years: (r) => r.experience_years,
-      expected_salary: (r) => r.expected_salary ?? null,
-      status: (r) => APP_STATUS_RANK[r.status] ?? 99,
-    });
-  }, [rows, filterCriteria, sortCriteria]);
+  params.set("sort", encodeSort(sortCriteria));
+  const query = params.toString();
+  const previous = useRef(query);
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (query === previous.current) {
+      setWaiting(false);
+      return;
+    }
+    setWaiting(true);
+    const timer = setTimeout(() => {
+      previous.current = query;
+      startTransition(() =>
+        router.replace("/admin/applicants?" + query, { scroll: false })
+      );
+      setWaiting(false);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query, router]);
+  const busy = waiting || pending;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  function navigate(target: number) {
+    startTransition(() =>
+      router.push("/admin/applicants?" + query + "&page=" + target, {
+        scroll: false,
+      })
+    );
+  }
+  const pagination = (
+    <nav
+      aria-label="Applicant pages"
+      className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
+    >
+      <span aria-live="polite">
+        {busy
+          ? "Updating results…"
+          : total
+            ? "Showing " +
+              ((page - 1) * PAGE_SIZE + 1) +
+              "–" +
+              Math.min(page * PAGE_SIZE, total) +
+              " of " +
+              total
+            : "No applications"}
+      </span>
+      <div className="flex items-center gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy || page <= 1}
+          onClick={() => navigate(page - 1)}
+        >
+          Previous
+        </Button>
+        <form
+          key={page}
+          onSubmit={(e) => {
+            e.preventDefault();
+            navigate(Number(new FormData(e.currentTarget).get("page")));
+          }}
+        >
+          <label>
+            Page{" "}
+            <input
+              type="number"
+              aria-label="Go to page"
+              name="page"
+              required
+              min={1}
+              max={pages}
+              disabled={busy}
+              defaultValue={page}
+              className="bg-background border-input w-16 rounded border p-1 text-center"
+            />{" "}
+            of {pages}
+          </label>
+        </form>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy || page >= pages}
+          onClick={() => navigate(page + 1)}
+        >
+          Next
+        </Button>
+      </div>
+    </nav>
+  );
 
   function handleHeaderSort(
     key: ApplicantSortKey,
@@ -472,12 +502,13 @@ export function ApplicantsWorkspace({
             searchable
           />
 
-          <a href={exportHref} className="ml-auto">
-            <Button type="button" variant="outline" size="sm">
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Export CSV
-            </Button>
-          </a>
+          <ApplicantExport
+            query={query}
+            selected={selectedIds}
+            visible={rows.map((r) => r.id)}
+            total={total}
+            disabled={busy || bulkSaving}
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -515,7 +546,7 @@ export function ApplicantsWorkspace({
           </div>
 
           <span className="text-muted-foreground text-xs">
-            Showing {sortedRows.length} of {rows.length}
+            {busy ? "Updating…" : total + " matching applications"}
           </span>
 
           {hasActiveFilters && (
@@ -675,7 +706,7 @@ export function ApplicantsWorkspace({
               <th className="w-10 py-3 pr-3">
                 <input
                   type="checkbox"
-                  aria-label="Select all applicants"
+                  aria-label="Select all applicants on this page"
                   checked={allSelected}
                   onChange={toggleSelectAll}
                   className="border-input h-4 w-4 rounded"
@@ -878,6 +909,7 @@ export function ApplicantsWorkspace({
         </table>
       </div>
 
+      {pagination}
       {/* Slide-over Applicant Detail Drawer */}
       {drawerOpen && (
         <div

@@ -1,148 +1,105 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { applicantQuery, parseApplicants } from "@/lib/admin/applicant-query";
+import { allFields, csvFields, PAGE_SIZE } from "@/lib/admin/applicant-options";
 import { parseMultiParam } from "@/lib/admin/filters";
 import { verifyActiveStaffApiRequest } from "@/lib/auth/staff";
 import { recordAuditLog } from "@/lib/security/audit";
-import { buildCsvDocument } from "@/lib/security/csv";
-import { sanitizeFilterSearch } from "@/lib/security/redact";
+import { sanitizeCsvCell } from "@/lib/security/csv";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { ApplicationStatus } from "@/lib/supabase/database.types";
-import { APPLICATION_STATUSES } from "@/lib/validation/crm";
 
 export const dynamic = "force-dynamic";
 
-const uuidSchema = z.string().uuid();
+function options(sp: URLSearchParams) {
+  const fields = sp.has("fields")
+    ? z
+        .array(z.enum(allFields))
+        .min(1)
+        .parse(parseMultiParam(sp.getAll("fields")))
+    : allFields;
+  const ids = sp.has("ids")
+    ? z
+        .array(z.uuid())
+        .min(1)
+        .max(PAGE_SIZE)
+        .parse(parseMultiParam(sp.getAll("ids")))
+    : [];
+  const limit = sp.has("limit")
+    ? z.coerce.number().int().positive().parse(sp.get("limit"))
+    : Infinity;
+  return { fields, ids, limit, filters: parseApplicants(sp) };
+}
 
 export async function GET(request: NextRequest) {
   const auth = await verifyActiveStaffApiRequest();
-  if (!auth.ok) {
+  if (!auth.ok)
     return NextResponse.json({ error: auth.error }, { status: auth.status });
+  let config;
+  try {
+    config = options(request.nextUrl.searchParams);
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid export options" },
+      { status: 400 }
+    );
   }
-
-  const supabase = await createSupabaseServerClient();
-  const sp = request.nextUrl.searchParams;
-  const view = sp.get("view") === "trash" ? "trash" : "active";
-  const q = sp.get("q")?.trim() ?? "";
-  const jobIds = parseMultiParam(sp.getAll("jobId")).filter(
-    (id) => uuidSchema.safeParse(id).success
-  );
-  const domainIds = parseMultiParam(sp.getAll("domainId")).filter(
-    (id) => uuidSchema.safeParse(id).success
-  );
-  const statuses = parseMultiParam(sp.getAll("status")).filter(
-    (s): s is ApplicationStatus =>
-      (APPLICATION_STATUSES as readonly string[]).includes(s)
-  );
-  const expMin = sp.get("expMin")?.trim() ?? "";
-  const from = sp.get("from")?.trim() ?? "";
-  const to = sp.get("to")?.trim() ?? "";
-
-  let query = supabase
-    .from("applications")
-    .select(
-      "id, full_name, email, phone, experience_years, qualification, expected_salary, salary_currency, salary_period, additional_remarks, status, consent_at, created_at, job:jobs(title), domain:domains(name)"
-    )
-    .order("created_at", { ascending: false })
-    .limit(5000);
-
-  if (view === "trash") {
-    query = query.not("deleted_at", "is", null);
-  } else {
-    query = query.is("deleted_at", null);
+  const { fields, ids, limit, filters } = config;
+  const db = await createSupabaseServerClient();
+  const snapshot = new Date().toISOString();
+  let offset = (filters.page - 1) * PAGE_SIZE;
+  let remaining = limit;
+  let firstBatch = true;
+  async function batch() {
+    let query = applicantQuery(db, filters, firstBatch).lte(
+      "created_at",
+      snapshot
+    );
+    if (ids.length) query = query.in("id", ids);
+    const { data, count, error } = await query.range(
+      offset,
+      offset + Math.min(500, remaining) - 1
+    );
+    if (error || (firstBatch && count === null))
+      throw new Error("Export query failed");
+    offset += data.length;
+    remaining = firstBatch
+      ? Math.min(remaining - data.length, (count ?? 0) - offset)
+      : remaining - data.length;
+    firstBatch = false;
+    if (!data.length && remaining > 0) throw new Error("Incomplete export");
+    return data.map((row) =>
+      fields.map((field) => sanitizeCsvCell(row[field])).join(",")
+    );
   }
-
-  if (jobIds.length > 0) {
-    query = query.in("job_id", jobIds);
-  }
-  if (domainIds.length > 0) {
-    query = query.in("domain_id", domainIds);
-  }
-  if (statuses.length > 0) {
-    query = query.in("status", statuses);
-  }
-  if (expMin && !Number.isNaN(Number(expMin))) {
-    query = query.gte("experience_years", Number(expMin));
-  }
-  if (from) query = query.gte("created_at", `${from}T00:00:00Z`);
-  if (to) query = query.lte("created_at", `${to}T23:59:59Z`);
-  if (q) {
-    const safeQ = sanitizeFilterSearch(q);
-    if (safeQ) {
-      query = query.or(
-        `full_name.ilike.%${safeQ}%,email.ilike.%${safeQ}%,phone.ilike.%${safeQ}%`
-      );
-    }
-  }
-
-  const { data: rows, error } = await query;
-  if (error) {
+  const first = await batch().catch(() => null);
+  if (!first)
     return NextResponse.json({ error: "Export failed" }, { status: 500 });
-  }
-
-  const typed = (rows ?? []) as unknown as Array<{
-    id: string;
-    full_name: string;
-    email: string;
-    phone: string;
-    experience_years: number;
-    qualification: string;
-    expected_salary: number | null;
-    salary_currency: string;
-    salary_period: string;
-    additional_remarks: string | null;
-    status: string;
-    consent_at: string;
-    created_at: string;
-    job: { title: string } | null;
-    domain: { name: string } | null;
-  }>;
-
-  const csv = buildCsvDocument(
-    [
-      "Application ID",
-      "Full Name",
-      "Email",
-      "Phone",
-      "Job Title",
-      "Domain",
-      "Experience (Years)",
-      "Qualification",
-      "Expected Salary",
-      "Currency",
-      "Period",
-      "Additional Remarks",
-      "Pipeline Status",
-      "Consent Timestamp",
-      "Applied At",
-    ],
-    typed.map((r) => [
-      r.id,
-      r.full_name,
-      r.email,
-      r.phone,
-      r.job?.title ?? "",
-      r.domain?.name ?? "",
-      r.experience_years,
-      r.qualification,
-      r.expected_salary ?? "",
-      r.salary_currency,
-      r.salary_period,
-      r.additional_remarks ?? "",
-      r.status,
-      r.consent_at,
-      r.created_at,
-    ])
-  );
-
-  await recordAuditLog({
-    actorId: auth.staff.userId,
-    action: "applicants_exported_csv",
-    entity: "applications",
-    metadata: { row_count: typed.length },
+  const encoder = new TextEncoder();
+  let pending: string[] | null = first;
+  let exported = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const header = pending
+        ? [fields.map((field) => sanitizeCsvCell(csvFields[field])).join(",")]
+        : [];
+      const lines = pending ?? (await batch());
+      pending = null;
+      exported += lines.length;
+      controller.enqueue(
+        encoder.encode([...header, ...lines].join("\r\n") + "\r\n")
+      );
+      if (remaining <= 0) {
+        await recordAuditLog({
+          actorId: auth.staff.userId,
+          action: "applicants_exported_csv",
+          entity: "applications",
+          metadata: { row_count: exported, fields, view: filters.view },
+        });
+        controller.close();
+      }
+    },
   });
-
-  return new NextResponse(csv, {
-    status: 200,
+  return new NextResponse(stream, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": 'attachment; filename="3j-applicants.csv"',

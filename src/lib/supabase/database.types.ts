@@ -451,8 +451,26 @@ export interface Database {
         Relationships: [];
       };
     };
-    Views: Record<string, never>;
+    Views: {
+      crm_applicants: {
+        Row: Omit<
+          Database["public"]["Tables"]["applications"]["Row"],
+          "user_id" | "resume_path" | "deleted_by" | "updated_at"
+        > & {
+          job_title: string;
+          domain_name: string;
+          job_sort: string;
+          domain_sort: string;
+          name_sort: string;
+          stage_sort: number;
+          search_text: string;
+        };
+        Relationships: [];
+      };
+    };
     Functions: {
+      crm_dashboard: { Args: { days: number }; Returns: Json };
+      crm_pipeline: { Args: { term: string }; Returns: Json };
       is_staff: {
         Args: Record<PropertyKey, never>;
         Returns: boolean;

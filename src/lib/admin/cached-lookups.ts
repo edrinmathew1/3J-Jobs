@@ -15,15 +15,18 @@ export interface JobOption {
 /** Cached list of all domains for CRM filter dropdowns (revalidated by `domains` tag). */
 export const getCachedCrmDomains = unstable_cache(
   async (): Promise<DomainOption[]> => {
-    try {
-      const admin = createSupabaseAdminClient();
-      const { data } = await admin
+    const admin = createSupabaseAdminClient();
+    const options = [];
+    for (;;) {
+      const { data, error, count } = await admin
         .from("domains")
-        .select("id, name")
-        .order("name", { ascending: true });
-      return data ?? [];
-    } catch {
-      return [];
+        .select("id, name", { count: "exact" })
+        .order("name")
+        .order("id")
+        .range(options.length, options.length + 499);
+      if (error) throw error;
+      options.push(...data);
+      if (!data.length || options.length >= (count ?? 0)) return options;
     }
   },
   ["crm-domain-options"],
@@ -33,15 +36,18 @@ export const getCachedCrmDomains = unstable_cache(
 /** Cached list of job titles for CRM filter dropdowns (revalidated by `jobs` tag). */
 export const getCachedCrmJobOptions = unstable_cache(
   async (): Promise<JobOption[]> => {
-    try {
-      const admin = createSupabaseAdminClient();
-      const { data } = await admin
+    const admin = createSupabaseAdminClient();
+    const options = [];
+    for (;;) {
+      const { data, error, count } = await admin
         .from("jobs")
-        .select("id, title")
-        .order("title", { ascending: true });
-      return data ?? [];
-    } catch {
-      return [];
+        .select("id, title", { count: "exact" })
+        .order("title")
+        .order("id")
+        .range(options.length, options.length + 499);
+      if (error) throw error;
+      options.push(...data);
+      if (!data.length || options.length >= (count ?? 0)) return options;
     }
   },
   ["crm-job-options"],

@@ -451,3 +451,14 @@ export async function permanentlyDeleteApplicationsAction(
     message: `Permanently deleted ${applicationIds.length} application(s).`,
   };
 }
+
+export async function searchPipeline(term: string) {
+  await assertSameOrigin();
+  await requireActiveStaff();
+  const db = await createSupabaseServerClient();
+  const { data, error } = await db.rpc("crm_pipeline", {
+    term: z.string().trim().max(300).parse(term),
+  });
+  if (error || !data) throw new Error("Pipeline search failed");
+  return data as unknown as import("@/lib/admin/analytics").PipelinePreview;
+}

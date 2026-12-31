@@ -4,17 +4,17 @@ import {
   Briefcase,
   Calendar,
   CheckCircle2,
-  Download,
   TrendingUp,
   Users,
 } from "lucide-react";
 import { DashboardChartsAndBoard } from "@/components/admin/DashboardChartsAndBoard";
-import { Button } from "@/components/ui/button";
+import { ApplicantExport } from "@/components/admin/ApplicantExport";
 import {
   computeDashboardAnalytics,
   parseAnalyticsRange,
-  type AnalyticsApplicationRow,
-  type AnalyticsJobRow,
+  type DashboardSummary,
+  type PipelinePreview,
+  startDate,
 } from "@/lib/admin/analytics";
 import { requireActiveStaff } from "@/lib/auth/staff";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -46,30 +46,18 @@ export default async function AdminDashboardPage({
 
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: jobsData }, { data: appsData }] = await Promise.all([
-    supabase
-      .from("jobs")
-      .select("id, title, slug, status, openings, closing_date, created_at")
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("applications")
-      .select(
-        "id, job_id, full_name, email, experience_years, qualification, status, created_at, job:jobs(id, title), domain:domains(id, name)"
-      )
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false })
-      .limit(500),
+  const days = range === "all" ? 0 : parseInt(range, 10);
+  const [report, board] = await Promise.all([
+    supabase.rpc("crm_dashboard", { days }),
+    supabase.rpc("crm_pipeline", { term: "" }),
   ]);
-
-  const jobs = (jobsData ?? []) as unknown as AnalyticsJobRow[];
-  const applications = (appsData ?? []) as unknown as AnalyticsApplicationRow[];
-
-  const analytics = computeDashboardAnalytics({
-    jobs,
-    applications,
-    range,
-  });
-
+  if (report.error || board.error || !report.data || !board.data)
+    throw new Error("Could not load dashboard data");
+  const summary = report.data as unknown as DashboardSummary;
+  const { rows: applications, counts } =
+    board.data as unknown as PipelinePreview;
+  const analytics = computeDashboardAnalytics(summary, range);
+  const dateQuery = days ? "from=" + startDate(summary.today, days) : "";
   return (
     <div className="space-y-7">
       {/* Header Row: Title + Range Selector + Export Button */}
@@ -109,12 +97,11 @@ export default async function AdminDashboardPage({
             ))}
           </nav>
 
-          <a href="/api/admin/applicants/export">
-            <Button size="sm">
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              Export
-            </Button>
-          </a>
+          <ApplicantExport
+            query={dateQuery}
+            label="Dashboard date range"
+            total={analytics.totalApplicants}
+          />
         </div>
       </div>
 
@@ -205,6 +192,8 @@ export default async function AdminDashboardPage({
       <DashboardChartsAndBoard
         analytics={analytics}
         initialApplications={applications}
+        counts={counts}
+        dateQuery={dateQuery}
       />
     </div>
   );

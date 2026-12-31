@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   computeDashboardAnalytics,
   parseAnalyticsRange,
-  type AnalyticsApplicationRow,
   type AnalyticsJobRow,
 } from "./analytics";
 
@@ -30,45 +29,26 @@ describe("dashboard analytics engine", () => {
     },
   ];
 
-  const applications: AnalyticsApplicationRow[] = [
-    {
-      id: "a1",
-      job_id: "j1",
-      full_name: "Ananya",
-      email: "a@example.com",
-      experience_years: 4,
-      qualification: "B.Tech",
-      status: "shortlisted",
-      created_at: "2026-12-20T10:00:00Z",
-      job: { id: "j1", title: "Full-Stack Engineer" },
-      domain: { id: "d1", name: "Engineering" },
-    },
-    {
-      id: "a2",
-      job_id: "j1",
-      full_name: "Rahul",
-      email: "r@example.com",
-      experience_years: 2,
-      qualification: "MCA",
-      status: "new",
-      created_at: "2026-12-19T10:00:00Z",
-      job: { id: "j1", title: "Full-Stack Engineer" },
-      domain: { id: "d1", name: "Engineering" },
-    },
-    {
-      id: "a3",
-      job_id: "j1",
-      full_name: "Priya",
-      email: "p@example.com",
-      experience_years: 3,
-      qualification: "B.Tech",
-      status: "reviewed",
-      created_at: "2026-12-10T10:00:00Z",
-      job: { id: "j1", title: "Full-Stack Engineer" },
-      domain: { id: "d1", name: "Engineering" },
-    },
-  ];
-
+  const summary = {
+    today: now.toISOString().slice(0, 10),
+    jobs: jobs.map((j) => ({ ...j, applicantCount: j.id === "j1" ? 2 : 0 })),
+    stages: { new: 1, shortlisted: 1 },
+    previous: { reviewed: 1 },
+    trend: { "2026-12-19": 1, "2026-12-20": 1 },
+  };
+  it("includes older months and totals above 500", () => {
+    const result = computeDashboardAnalytics(
+      {
+        ...summary,
+        stages: { new: 6500 },
+        previous: {},
+        trend: { "2020-01-01": 6100, "2026-12-01": 400 },
+      },
+      "all"
+    );
+    expect(result.totalApplicants).toBe(6500);
+    expect(result.trend.reduce((n, p) => n + p.count, 0)).toBe(6500);
+  });
   it("parses analytics range safely with 30d default", () => {
     expect(parseAnalyticsRange("7d")).toBe("7d");
     expect(parseAnalyticsRange("90d")).toBe("90d");
@@ -76,13 +56,7 @@ describe("dashboard analytics engine", () => {
   });
 
   it("computes active jobs, apply rate, shortlist rate, review rate, and trend buckets", () => {
-    const res = computeDashboardAnalytics({
-      jobs,
-      applications,
-      range: "7d",
-      now,
-    });
-
+    const res = computeDashboardAnalytics(summary, "7d");
     expect(res.activeJobsCount).toBe(1);
     expect(res.totalOpenings).toBe(2);
     expect(res.totalApplicants).toBe(2); // a1 and a2 within 7 days

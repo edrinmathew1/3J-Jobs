@@ -5,8 +5,10 @@ import {
   type ApplicantListRow,
 } from "./ApplicantsWorkspace";
 
+const replace = vi.fn(),
+  push = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: vi.fn(), replace, push }),
 }));
 
 const updateStatusMock = vi.fn(async () => ({ ok: true }));
@@ -96,15 +98,59 @@ describe("ApplicantsWorkspace", () => {
     );
 
     expect(screen.getByText("Ananya Krishnan")).toBeInTheDocument();
-    expect(screen.queryByText("Rahul Nair")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(
+        expect.stringContaining("status=new"),
+        { scroll: false }
+      )
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Export CSV/i })).toBeEnabled()
+    );
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    fireEvent.click(screen.getByRole("button", { name: /Export CSV/i }));
 
-    const exportLink = screen.getByRole("link", { name: /export csv/i });
+    const exportLink = screen.getByRole("link", { name: /download csv/i });
     expect(exportLink).toHaveAttribute(
       "href",
       expect.stringContaining("status=new")
     );
   });
 
+  it("pages through filtered results and exports checked rows with custom columns", async () => {
+    render(
+      <ApplicantsWorkspace
+        initialRows={rows}
+        total={1202}
+        page={25}
+        initialFilters={{ q: "audit" }}
+      />
+    );
+    expect(screen.getByText("Showing 1201–1202 of 1202")).toBeInTheDocument();
+    expect(screen.getByText("Next")).toBeDisabled();
+    fireEvent.click(screen.getByText("Previous"));
+    expect(push).toHaveBeenCalledWith(
+      expect.stringMatching(/q=audit.*page=24/),
+      { scroll: false }
+    );
+    fireEvent.click(screen.getByLabelText("Select Ananya Krishnan"));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Export CSV/i })).toBeEnabled()
+    );
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    fireEvent.click(screen.getByRole("button", { name: /Export CSV/i }));
+    fireEvent.change(screen.getByRole("combobox", { name: /Applications/ }), {
+      target: { value: "selected" },
+    });
+    fireEvent.click(screen.getByText("Contact list"));
+    const href = screen.getByText("Download CSV").getAttribute("href");
+    expect(href).toContain("ids=app-1");
+    expect(href).not.toContain("salary");
+  });
   it("supports bulk status selection and opens the detail drawer", async () => {
     render(<ApplicantsWorkspace initialRows={rows} />);
 

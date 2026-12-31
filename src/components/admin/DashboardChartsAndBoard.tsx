@@ -4,13 +4,17 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Briefcase, Kanban, List, Plus, Search } from "lucide-react";
-import { updateApplicantsStatusAction } from "@/actions/crm-applicants";
+import {
+  searchPipeline,
+  updateApplicantsStatusAction,
+} from "@/actions/crm-applicants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type {
   AnalyticsApplicationRow,
   DashboardAnalytics,
   TrendPoint,
+  PipelinePreview,
 } from "@/lib/admin/analytics";
 import type { ApplicationStatus } from "@/lib/supabase/database.types";
 import { APPLICATION_STATUSES } from "@/lib/validation/crm";
@@ -19,6 +23,8 @@ import { cn } from "@/lib/utils";
 interface DashboardChartsAndBoardProps {
   analytics: DashboardAnalytics;
   initialApplications: AnalyticsApplicationRow[];
+  counts: PipelinePreview["counts"];
+  dateQuery?: string;
 }
 
 function ApplicationTrendSvg({
@@ -209,6 +215,8 @@ const BOARD_STAGES: Array<{
 export function DashboardChartsAndBoard({
   analytics,
   initialApplications,
+  counts,
+  dateQuery = "",
 }: DashboardChartsAndBoardProps) {
   const router = useRouter();
   const [applications, setApplications] =
@@ -238,17 +246,34 @@ export function DashboardChartsAndBoard({
     return list.slice(0, 6);
   }, [applications, activityTab]);
 
-  const filteredBoardApps = useMemo(() => {
-    const q = boardSearch.trim().toLowerCase();
-    if (!q) return applications;
-    return applications.filter(
-      (a) =>
-        a.full_name.toLowerCase().includes(q) ||
-        a.email.toLowerCase().includes(q) ||
-        (a.job?.title.toLowerCase().includes(q) ?? false) ||
-        (a.domain?.name.toLowerCase().includes(q) ?? false)
-    );
-  }, [applications, boardSearch]);
+  const [preview, setPreview] = useState<PipelinePreview | null>(null);
+  const [searchState, setSearchState] = useState("");
+  const term = boardSearch.trim();
+  useEffect(() => {
+    setPreview(null);
+    setSearchState(term ? "Searching…" : "");
+    if (!term) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      searchPipeline(term)
+        .then((data) => {
+          if (!cancelled) {
+            setPreview(data);
+            setSearchState("");
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setSearchState("Search failed. Please retry.");
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [term, initialApplications]);
+  const filteredBoardApps = term ? (preview?.rows ?? []) : applications;
+  const totals = term ? (preview?.counts ?? {}) : counts;
+  const allHref = "/admin/applicants?q=" + encodeURIComponent(term);
 
   async function handleQuickStageMove(
     appId: string,
@@ -523,6 +548,7 @@ export function DashboardChartsAndBoard({
               />
               <input
                 type="search"
+                maxLength={300}
                 value={boardSearch}
                 onChange={(e) => setBoardSearch(e.target.value)}
                 placeholder="Search pipeline..."
@@ -534,6 +560,16 @@ export function DashboardChartsAndBoard({
         </div>
 
         {/* View 1: Kanban Board */}
+        {pipelineView !== "jobs" && (
+          <div className="text-muted-foreground flex items-center justify-between text-xs">
+            <span role="status">
+              {searchState || "Latest matches · All dates"}
+            </span>
+            <Link href={allHref} className="text-primary underline">
+              View all matches
+            </Link>
+          </div>
+        )}
         {pipelineView === "board" && (
           <div className="grid gap-4 overflow-x-auto pb-2 md:grid-cols-4 xl:grid-cols-7">
             {BOARD_STAGES.map((stage) => {
@@ -555,7 +591,7 @@ export function DashboardChartsAndBoard({
                         stage.pillClass
                       )}
                     >
-                      {items.length}
+                      {totals[stage.key] ?? 0}
                     </span>
                   </div>
 
@@ -714,7 +750,7 @@ export function DashboardChartsAndBoard({
                     </td>
                     <td className="px-4 py-3">
                       <Link
-                        href={`/admin/applicants?jobId=${job.id}`}
+                        href={`/admin/applicants?jobId=${job.id}&${dateQuery}`}
                         className="text-primary text-xs font-semibold hover:underline"
                       >
                         {job.applicantCount}
